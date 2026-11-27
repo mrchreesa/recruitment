@@ -94,6 +94,7 @@ async function createAuth() {
         sendMagicLink: async ({ email, url }) => {
           if (!(await isActiveTeamMember(db, email))) return;
           await sendMail({
+            kind: "sign-in link",
             to: email,
             subject: "Your sign-in link — The JobFather admin",
             text: `Use this link to sign in to The JobFather admin. It works once and expires in 15 minutes.\n\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
@@ -114,8 +115,9 @@ async function createAuth() {
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== "sign-in" || !(await isActiveTeamMember(db, email))) return;
           await sendMail({
+            kind: "sign-in code",
             to: email,
-            subject: `${otp} is your sign-in code — The JobFather admin`,
+            subject: "Your sign-in code — The JobFather admin",
             text: `Your sign-in code is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
             html: simpleHtml([`Your sign-in code is ${otp}. It expires in 10 minutes.`, "If you didn't ask for this, you can ignore this email."]),
           });

@@ -55,6 +55,7 @@ export async function inviteUserAction(input: { email: string; name: string; rol
     await m.inviteUser(db, me, input);
     const login = new URL("/admin/login", siteUrl).toString();
     await sendMail({
+      kind: "team invite",
       to: input.email.trim().toLowerCase(),
       subject: "You've been added to The JobFather admin",
       text: `Hi ${input.name.trim()},\n\n${me.name} has added you to The JobFather admin panel. There's no password — sign in with this email address and we'll send you a link:\n\n${login}`,

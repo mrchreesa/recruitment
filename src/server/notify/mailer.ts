@@ -1,6 +1,7 @@
 import "server-only";
 
-export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string };
+/** `kind` is a fixed label for logs — never log the subject or body, they can carry sign-in links or codes. */
+export type Mail = { kind: string; to: string; subject: string; text: string; html: string; replyTo?: string };
 
 const DEFAULT_FROM = "The JobFather website <notifications@thejobfather-partnership.co.uk>";
 
@@ -12,7 +13,7 @@ export async function sendMail(mail: Mail): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {
-      console.error(`[mail] RESEND_API_KEY not set — could not send "${mail.subject}"`);
+      console.error(`[mail] RESEND_API_KEY not set — could not send ${mail.kind} email`);
       return;
     }
     console.info(`\n[mail] (dev, not sent) To: ${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}\n`);
@@ -27,7 +28,7 @@ export async function sendMail(mail: Mail): Promise<void> {
     html: mail.html,
     ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
   });
-  if (error) console.error(`[mail] failed to send "${mail.subject}"`, error);
+  if (error) console.error(`[mail] failed to send ${mail.kind} email`, { name: error.name, message: error.message });
 }
 
 export function escapeHtml(value: string): string {
