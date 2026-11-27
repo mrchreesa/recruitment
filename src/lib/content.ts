@@ -17,13 +17,17 @@ export const contact = {
 };
 
 /**
- * Stripe Payment Links for the registration page.
- * TODO: paste the live links here — while a link is empty, the register page
- * asks the visitor to call the office instead of sending them to checkout.
+ * Stripe Payment Links (live) for the registration page.
+ * If a link is emptied, the register page asks the visitor to call the office
+ * instead of sending them to checkout.
  */
 export const payments = {
-  candidateRegistration: "",
-  employerRegistration: "",
+  /** £30 one-off — plink_1Ug1kNDIFudheP1LkmasxKkS */
+  candidateRegistration: "https://buy.stripe.com/8x228rcU17NA6cz5YI3Nm00",
+  /** £1,250 one-off — plink_1Ug1kODIFudheP1LYHsIzrFU */
+  employerRegistration: "https://buy.stripe.com/00w4gz2fnd7U30nbj23Nm01",
+  /** £250 per quarter subscription, quantity adjustable — plink_1Ug1kPDIFudheP1LpzQUv5H9. Not linked on the site; send to employers directly. */
+  additionalCandidate: "https://buy.stripe.com/7sY8wP5rz5FsasPgDm3Nm02",
 };
 
 /* ------------------------------------------------------------------ */
