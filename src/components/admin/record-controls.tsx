@@ -6,6 +6,7 @@ import {
   addNoteAction,
   assignAction,
   editNoteAction,
+  markPaidAction,
   setFollowUpAction,
   setStatusAction,
   type ActionResult,
@@ -22,11 +23,13 @@ const control =
 
 function useAction() {
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<ActionResult>, success?: string) =>
+  /** Runs a change; on success shows `success`, with an Undo button when `undo` is given. */
+  const run = (fn: () => Promise<ActionResult>, success?: string, undo?: () => Promise<ActionResult>) =>
     start(async () => {
       const result = await fn();
-      if (!result.ok) toast.error(result.error);
-      else if (success) toast.success(success);
+      if (!result.ok) return void toast.error(result.error);
+      if (!success) return;
+      toast.success(success, undo ? { action: { label: "Undo", onClick: () => run(undo, "Undone") } } : undefined);
     });
   return [pending, run] as const;
 }
@@ -86,7 +89,7 @@ export function RecordControls({
         <button
           type="button"
           disabled={pending}
-          onClick={() => run(() => setStatusAction(id, "new"), "Marked as paid")}
+          onClick={() => run(() => markPaidAction(id), "Marked as paid — the team alert is on its way")}
           className="self-start rounded-full border-2 border-ink bg-zest px-4 py-1.5 text-[0.82rem] font-bold disabled:opacity-60"
         >
           Mark as paid
@@ -98,14 +101,15 @@ export function RecordControls({
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <Field label="Status">
-        <select
+        <select id="record-status"
           value={closing ? "closed" : status}
           disabled={pending}
           onChange={(e) => {
             const next = e.target.value as SubmissionStatus;
             if (next === "closed") return setClosing(true);
             setClosing(false);
-            run(() => setStatusAction(id, next), `Marked as ${STATUS_LABEL[next].toLowerCase()}`);
+            const undo = MANUAL.includes(status) ? () => setStatusAction(id, status, closeReason) : undefined;
+            run(() => setStatusAction(id, next), `Marked as ${STATUS_LABEL[next].toLowerCase()}`, undo);
           }}
           className={control}
         >
@@ -122,7 +126,7 @@ export function RecordControls({
         <select
           value={assigneeId ?? ""}
           disabled={pending}
-          onChange={(e) => run(() => assignAction(id, e.target.value || null), "Assignment updated")}
+          onChange={(e) => run(() => assignAction(id, e.target.value || null), "Assignment updated", () => assignAction(id, assigneeId))}
           className={control}
         >
           <option value="">Unassigned</option>
@@ -136,6 +140,7 @@ export function RecordControls({
 
       <Field label="Follow up">
         <input
+          id="record-follow-up"
           type="datetime-local"
           defaultValue={toLocalInput(followUpAt)}
           key={followUpAt ?? "none"}
@@ -164,7 +169,7 @@ export function RecordControls({
             disabled={pending}
             onClick={() => {
               setClosing(false);
-              run(() => setStatusAction(id, "closed", reason), "Closed");
+              run(() => setStatusAction(id, "closed", reason), "Closed", MANUAL.includes(status) ? () => setStatusAction(id, status, closeReason) : undefined);
             }}
             className="rounded-full border-2 border-ink bg-ink px-4 py-2 text-[0.82rem] font-bold text-white disabled:opacity-60"
           >
@@ -178,7 +183,7 @@ export function RecordControls({
 
       <div className="flex flex-wrap gap-2 sm:col-span-3">
         {assigneeId !== meId && (
-          <button type="button" disabled={pending} onClick={() => run(() => assignAction(id, meId), "Assigned to you")} className={quick}>
+          <button type="button" disabled={pending} onClick={() => run(() => assignAction(id, meId), "Assigned to you", () => assignAction(id, assigneeId))} className={quick}>
             Assign to me
           </button>
         )}
@@ -191,7 +196,7 @@ export function RecordControls({
           </button>
         )}
         {status === "new" && (
-          <button type="button" disabled={pending} onClick={() => run(() => setStatusAction(id, "tried_calling"), "Marked as tried calling")} className={quick}>
+          <button type="button" disabled={pending} onClick={() => run(() => setStatusAction(id, "tried_calling"), "Marked as tried calling", () => setStatusAction(id, "new"))} className={quick}>
             Tried calling — no answer
           </button>
         )}

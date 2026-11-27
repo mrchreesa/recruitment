@@ -8,6 +8,7 @@ import { activity, files, notes, sessions, submissions, users } from "@/server/d
 import { createSubmission } from "@/server/submissions/create";
 import { createTestDb } from "@/test/db";
 import { AdminError, addNote, assign, editNote, inviteUser, setDisabled, setFollowUp, setRole, setStatus } from "./mutations";
+import { markPaid } from "./workflow";
 import { endOfTodayUk, getSubmissionDetail, inboxCounts, listSubmissions } from "./queries";
 
 let db: Db;
@@ -139,7 +140,8 @@ describe("record changes", () => {
   it("refuses statuses that need another step", async () => {
     const reg = await seed("candidate_registration", { name: "Reg", phone: "07984 690625", email: "reg@example.com" });
     await expect(setStatus(db, staff, reg.id, "contacted")).rejects.toThrow("Mark this registration as paid first.");
-    await setStatus(db, staff, reg.id, "new"); // Mark as paid
+    await expect(setStatus(db, staff, reg.id, "new")).rejects.toThrow("paid first"); // that's markPaid's job
+    await markPaid(db, staff, reg.id, "manual");
     await expect(setStatus(db, staff, reg.id, "placed")).rejects.toBeInstanceOf(AdminError);
   });
 

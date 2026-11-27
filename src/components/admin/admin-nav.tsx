@@ -10,6 +10,8 @@ import { NAV_TYPES } from "./labels";
 
 type Counts = { newByType: Record<SubmissionType, number>; totalNew: number; myDue: number };
 
+const heading = "mt-4 mb-1 hidden px-3 text-[0.68rem] font-bold tracking-[0.12em] text-ink-3 uppercase md:block";
+
 function NavLink({ href, active, label, count, tone = "zest" }: { href: string; active: boolean; label: string; count?: number; tone?: "zest" | "coral" }) {
   return (
     <Link
@@ -44,7 +46,8 @@ export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean
   const mine = params.get("assignee") === "me" && params.get("due") === "true";
 
   return (
-    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:min-h-0 md:flex-col md:overflow-y-auto">
+      <NavLink href="/admin/today" active={pathname.startsWith("/admin/today")} label="Today" />
       <NavLink href="/admin/submissions" active={onInbox && view === "all" && !mine} label="All submissions" count={counts.totalNew} />
       <NavLink
         href="/admin/submissions?assignee=me&due=true&sort=follow_up"
@@ -53,7 +56,7 @@ export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean
         count={counts.myDue}
         tone="coral"
       />
-      <p className="mt-4 mb-1 hidden px-3 text-[0.68rem] font-bold tracking-[0.12em] text-ink-3 uppercase md:block">By form</p>
+      <p className={heading}>By form</p>
       {NAV_TYPES.map(({ type, label }) => (
         <NavLink
           key={type}
@@ -63,10 +66,14 @@ export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean
           count={counts.newByType[type]}
         />
       ))}
+      <p className={heading}>Work</p>
+      <NavLink href="/admin/placements" active={pathname.startsWith("/admin/placements")} label="Placements" />
+      <NavLink href="/admin/calendar" active={pathname.startsWith("/admin/calendar")} label="Calendar" />
       {isAdmin && (
         <>
-          <p className="mt-4 mb-1 hidden px-3 text-[0.68rem] font-bold tracking-[0.12em] text-ink-3 uppercase md:block">Settings</p>
+          <p className={heading}>Settings</p>
           <NavLink href="/admin/team" active={pathname.startsWith("/admin/team")} label="Team" />
+          <NavLink href="/admin/backups" active={pathname.startsWith("/admin/backups")} label="Backups" />
         </>
       )}
     </nav>

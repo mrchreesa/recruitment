@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -105,6 +106,7 @@ export const activityKind = pgEnum("activity_kind", [
   "follow_up_set",
   "note_added",
   "placement_added",
+  "placement_removed",
   "cv_viewed",
   "exported",
   "erased",
@@ -145,6 +147,8 @@ export const submissions = pgTable(
     closeReason: closeReason("close_reason"),
     assigneeId: text("assignee_id").references(() => users.id, { onDelete: "set null" }),
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
+    /** Registrations: when the payment was confirmed (by Stripe or by hand). Starts the response clock. */
+    paidAt: timestamp("paid_at", { withTimezone: true }),
 
     name: text("name").notNull(),
     email: text("email").notNull(),
@@ -236,4 +240,52 @@ export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
   count: integer("count").notNull(),
+});
+
+/**
+ * A job placed with an employer. Belongs to the job seeker (or candidate registration) row it was
+ * added from; counts come from this table, never from statuses, so one person is never counted twice.
+ */
+export const placements = pgTable(
+  "placements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    employerName: text("employer_name").notNull(),
+    /** Optional link to the employer's brief or registration (the hook for matching later). */
+    employerSubmissionId: uuid("employer_submission_id").references(() => submissions.id, { onDelete: "set null" }),
+    sector: text("sector"),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }),
+    rotation: text("rotation"),
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("placements_submission_idx").on(t.submissionId),
+    index("placements_employer_idx").on(t.employerSubmissionId),
+    index("placements_start_idx").on(t.startDate),
+  ],
+);
+
+/**
+ * People erased on request. Holds only refs and keyed hashes of their email and phone, so a restored
+ * backup can be cleaned of them again before it's used.
+ */
+export const erasures = pgTable("erasures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  refs: jsonb("refs").$type<string[]>().notNull(),
+  identityHashes: jsonb("identity_hashes").$type<string[]>().notNull(),
+  erasedBy: text("erased_by").references(() => users.id, { onDelete: "set null" }),
+  erasedAt: timestamp("erased_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Stripe webhook events already handled, so a retried delivery is never applied twice. */
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });

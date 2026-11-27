@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BulkBar, SelectionProvider } from "@/components/admin/bulk";
 import { DetailPanel } from "@/components/admin/detail-panel";
 import { InboxFilters } from "@/components/admin/inbox-filters";
 import { InboxKeys } from "@/components/admin/inbox-keys";
@@ -9,6 +10,7 @@ import { NAV_TYPES } from "@/components/admin/labels";
 import { cx } from "@/components/ui";
 import { loadInboxParams, serializeInbox } from "@/lib/admin/search-params";
 import { getSubmissionDetail, listAssignees, listSubmissions } from "@/server/admin/queries";
+import { employerOptions, placementsFor } from "@/server/admin/views";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 
@@ -28,6 +30,10 @@ export default async function SubmissionsPage({ searchParams }: Props) {
     listAssignees(db),
     filters.id ? getSubmissionDetail(db, filters.id) : Promise.resolve(null),
   ]);
+  const placeable = detail && (detail.submission.type === "job_seeker" || detail.submission.type === "candidate_registration");
+  const [placements, employers] = detail
+    ? await Promise.all([placementsFor(db, detail.submission.id), placeable ? employerOptions(db) : Promise.resolve([])])
+    : [[], []];
 
   const closeHref = serializeInbox("/admin/submissions", { ...filters, id: null });
   const hrefs = list.rows.map((r) => serializeInbox("/admin/submissions", { ...filters, id: r.id }));
@@ -45,19 +51,29 @@ export default async function SubmissionsPage({ searchParams }: Props) {
         <Suspense>
           <InboxFilters people={people} registrations={registrations} />
         </Suspense>
-        <div className="flex-1 overflow-y-auto">
-          <InboxList rows={list.rows} filters={filters} now={now} />
-        </div>
+        <SelectionProvider pageIds={list.rows.map((r) => r.id)}>
+          <BulkBar
+            people={people}
+            meId={me.id}
+            view={filters.view}
+            total={list.total}
+            exportHref={serializeInbox("/admin/submissions/export", { ...filters, id: null, page: null })}
+          />
+          <div className="flex-1 overflow-y-auto">
+            <InboxList rows={list.rows} filters={filters} now={now} />
+          </div>
+        </SelectionProvider>
         <Pagination filters={filters} total={list.total} pageSize={list.pageSize} />
         <p className="hidden border-t border-line px-6 py-2 text-[0.72rem] text-ink-3 lg:block">
           Shortcuts: <kbd className="font-bold">j</kbd>/<kbd className="font-bold">k</kbd> next/previous · <kbd className="font-bold">/</kbd> search ·{" "}
-          <kbd className="font-bold">Esc</kbd> close
+          <kbd className="font-bold">Esc</kbd> close · on a record: <kbd className="font-bold">a</kbd> assign to me · <kbd className="font-bold">s</kbd> status ·{" "}
+          <kbd className="font-bold">f</kbd> follow-up · <kbd className="font-bold">n</kbd> note
         </p>
       </section>
 
       <section aria-label="Selected submission" className={cx("min-w-0 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto", !filters.id && "hidden lg:block")}>
         {detail ? (
-          <DetailPanel detail={detail} people={people} meId={me.id} closeHref={closeHref} now={now} />
+          <DetailPanel detail={detail} people={people} me={me} closeHref={closeHref} now={now} placements={placements} employers={employers} />
         ) : filters.id ? (
           <div className="grid h-full place-items-center p-10 text-center">
             <div>
@@ -77,7 +93,7 @@ export default async function SubmissionsPage({ searchParams }: Props) {
         )}
       </section>
 
-      <InboxKeys hrefs={hrefs} openIndex={openIndex} closeHref={closeHref} />
+      <InboxKeys hrefs={hrefs} openIndex={openIndex} closeHref={closeHref} openId={detail ? detail.submission.id : null} meId={me.id} />
     </div>
   );
 }

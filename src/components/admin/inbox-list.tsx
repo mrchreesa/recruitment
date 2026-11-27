@@ -2,6 +2,7 @@ import Link from "next/link";
 import { serializeInbox, type InboxFilters } from "@/lib/admin/search-params";
 import type { InboxRow } from "@/server/admin/queries";
 import { cx } from "@/components/ui";
+import { RowCheck } from "./bulk";
 import { ago, exact, initials, when } from "./format";
 import { STATUS_LABEL, STATUS_STYLE, TYPE_SHORT } from "./labels";
 
@@ -53,16 +54,14 @@ export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: I
         const waiting = row.status === "new" && now.getTime() - row.createdAt.getTime() > DAY;
         const overdue = row.followUpAt && row.followUpAt.getTime() < now.getTime() && !["closed", "archived", "placed"].includes(row.status);
         return (
-          <li key={row.id}>
+          <li key={row.id} className={cx("flex", open ? "bg-grape-soft/70" : "hover:bg-cream/60")}>
+            <RowCheck id={row.id} name={row.name} />
             <Link
               href={serializeInbox("/admin/submissions", { ...filters, id: row.id })}
               scroll={false}
               data-row-id={row.id}
               aria-current={open ? "true" : undefined}
-              className={cx(
-                "group flex gap-3 px-4 py-3 transition-colors md:px-6",
-                open ? "bg-grape-soft/70" : "hover:bg-cream/60",
-              )}
+              className="group flex min-w-0 flex-1 gap-3 py-3 pr-4 pl-3 md:pr-6"
             >
               <span
                 className={cx(

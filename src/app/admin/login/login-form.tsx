@@ -31,7 +31,7 @@ export function LoginForm() {
     setError(null);
     const { error } = await authClient.signIn.magicLink({
       email: email.trim(),
-      callbackURL: "/admin/submissions",
+      callbackURL: "/admin/today",
       errorCallbackURL: "/admin/login?error=link",
     });
     setBusy(false);
@@ -59,7 +59,7 @@ export function LoginForm() {
       setError("That code didn't work. Check it, or ask for a new one.");
       return;
     }
-    router.replace("/admin/submissions");
+    router.replace("/admin/today");
     router.refresh();
   };
 

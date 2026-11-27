@@ -2,11 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FIELD_LABELS, TYPE_LABEL } from "@/lib/forms/definitions";
 import type { SubmissionDetail } from "@/server/admin/queries";
+import type { PlacementRow } from "@/server/admin/views";
 import { cx } from "@/components/ui";
 import { ago, exact, fileSize, when } from "./format";
 import { StatusPill } from "./inbox-list";
 import { CLOSE_REASON_LABEL, STATUS_LABEL } from "./labels";
 import { CvPreview, EditableNote, NoteComposer, RecordControls } from "./record-controls";
+import { EraseDialog, PlacementForm, RemovePlacement } from "./workflow-controls";
 import type { CloseReason } from "@/lib/admin/constants";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 
@@ -41,7 +43,7 @@ function describe(event: Event, people: Map<string, string>): string {
     case "created":
       return "Submitted on the website";
     case "status_changed": {
-      if (d.from === "awaiting_payment" && d.to === "new") return `${who} marked it as paid`;
+      if (d.from === "awaiting_payment" && d.to === "new") return d.via === "stripe" ? "Payment confirmed by Stripe" : `${who} marked it as paid`;
       const reason = d.reason ? ` (${CLOSE_REASON_LABEL[d.reason as CloseReason]})` : "";
       return `${who} changed the status from ${STATUS_LABEL[d.from as SubmissionStatus]} to ${STATUS_LABEL[d.to as SubmissionStatus]}${reason}`;
     }
@@ -51,24 +53,39 @@ function describe(event: Event, people: Map<string, string>): string {
       return d.at ? `${who} set a follow-up for ${when(new Date(d.at as string))}` : `${who} cleared the follow-up`;
     case "cv_viewed":
       return d.download ? `${who} downloaded the CV` : `${who} opened the CV`;
+    case "placement_added":
+      return `${who} added a placement starting ${when(new Date(`${d.startDate as string}T12:00:00Z`)).split(",")[0]}`;
+    case "placement_removed":
+      return `${who} removed a placement`;
     default:
       return `${who}: ${event.kind.replace(/_/g, " ")}`;
   }
 }
 
+const PLACEABLE = new Set(["job_seeker", "candidate_registration"]);
+
+function day(iso: string): string {
+  return when(new Date(`${iso}T12:00:00Z`)).split(",")[0];
+}
+
 export function DetailPanel({
   detail,
   people,
-  meId,
+  me,
   closeHref,
   now,
+  placements,
+  employers,
 }: {
   detail: SubmissionDetail;
   people: { id: string; name: string }[];
-  meId: string;
+  me: { id: string; role: "admin" | "staff" };
   closeHref: string;
   now: Date;
+  placements: PlacementRow[];
+  employers: { id: string; ref: string; company: string | null; name: string }[];
 }) {
+  const meId = me.id;
   const { submission: s, files, notes, events, related } = detail;
   const peopleById = new Map(people.map((p) => [p.id, p.name]));
   const notesById = new Map(notes.map((n) => [n.id, n]));
@@ -187,6 +204,63 @@ export function DetailPanel({
         </Section>
       )}
 
+      {(PLACEABLE.has(s.type) && s.status !== "awaiting_payment") || placements.length > 0 ? (
+        <Section title={PLACEABLE.has(s.type) ? `Placements${placements.length ? ` (${placements.length})` : ""}` : `People placed here (${placements.length})`}>
+          {placements.length > 0 && (
+            <ul className="mb-4 flex flex-col gap-2">
+              {placements.map((p) => {
+                const asEmployer = p.submissionId !== s.id;
+                return (
+                  <li key={p.id} className="rounded-2xl border border-zest-deep/30 bg-zest-soft/50 px-4 py-3">
+                    <p className="text-[0.9rem] font-bold">
+                      {asEmployer ? (
+                        <Link href={`/admin/submissions?id=${p.submissionId}`} scroll={false} className="underline underline-offset-2">
+                          {p.candidateName}
+                        </Link>
+                      ) : (
+                        <>
+                          With{" "}
+                          {p.employerSubmissionId ? (
+                            <Link href={`/admin/submissions?id=${p.employerSubmissionId}`} scroll={false} className="underline underline-offset-2">
+                              {p.employerName}
+                            </Link>
+                          ) : (
+                            p.employerName
+                          )}
+                        </>
+                      )}
+                    </p>
+                    <p className="text-[0.8rem] text-ink-2">
+                      Starts {day(p.startDate)}
+                      {p.endDate && <> · ends {day(p.endDate)}</>}
+                      {p.rotation && <> · {p.rotation}</>}
+                      {p.sector && <> · {p.sector}</>}
+                    </p>
+                    {p.note && <p className="mt-1 text-[0.84rem] whitespace-pre-wrap">{p.note}</p>}
+                    <p className="mt-1 flex items-center gap-3 text-[0.72rem] text-ink-3">
+                      Recorded by {p.createdByName ?? "a former team member"} · {ago(p.createdAt, now)}
+                      {(p.createdBy === meId || me.role === "admin") && <RemovePlacement id={p.id} />}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {PLACEABLE.has(s.type) && s.status !== "awaiting_payment" && (
+            <PlacementForm
+              submissionId={s.id}
+              defaults={{
+                sector: s.sector,
+                rotation: Array.isArray((s.payload as Record<string, unknown>).rotation)
+                  ? ((s.payload as Record<string, unknown>).rotation as string[]).join(", ")
+                  : null,
+              }}
+              employers={employers}
+            />
+          )}
+        </Section>
+      ) : null}
+
       {related.length > 0 && (
         <Section title={`Also from this person (${related.length})`}>
           <ul className="flex flex-col gap-1.5">
@@ -241,6 +315,20 @@ export function DetailPanel({
           })}
         </ol>
       </Section>
+
+      {me.role === "admin" && (
+        <Section title="Data protection">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-sm text-[0.8rem] text-ink-3">If this person asks for their data to be deleted, erase them here. Admins only; it can&rsquo;t be undone.</p>
+            <EraseDialog
+              key={s.id}
+              primary={{ id: s.id, ref: s.ref, type: s.type, name: s.name }}
+              related={related.map((r) => ({ id: r.id, ref: r.ref, type: r.type }))}
+              closeHref={closeHref}
+            />
+          </div>
+        </Section>
+      )}
     </article>
   );
 }

@@ -14,11 +14,11 @@ export type Actor = { id: string; role: UserRole };
 /** Notes can be corrected by their author for this long, then they're permanent. */
 export const NOTE_EDIT_WINDOW_MS = 15 * 60_000;
 
-async function touch(tx: Pick<Db, "update">, id: string, now: Date) {
+export async function touch(tx: Pick<Db, "update">, id: string, now: Date) {
   await tx.update(submissions).set({ updatedAt: now, lastActivityAt: now }).where(eq(submissions.id, id));
 }
 
-async function currentStatus(db: Pick<Db, "select">, id: string) {
+export async function currentStatus(db: Pick<Db, "select">, id: string) {
   const [row] = await db
     .select({ status: submissions.status, assigneeId: submissions.assigneeId })
     .from(submissions)
@@ -41,9 +41,7 @@ export async function setStatus(
   await db.transaction(async (tx) => {
     const { status: from } = await currentStatus(tx, id);
     if (from === status) return;
-    if (from === "awaiting_payment" && status !== "new") {
-      throw new AdminError("Mark this registration as paid first.");
-    }
+    if (from === "awaiting_payment") throw new AdminError("Mark this registration as paid first.");
     await tx
       .update(submissions)
       .set({ status, closeReason: status === "closed" ? reason : null })

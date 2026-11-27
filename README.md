@@ -32,17 +32,33 @@ Invite-only, no passwords: team members sign in with an emailed link (or a 6-dig
 scanner breaks the link). Set `ADMIN_BOOTSTRAP_EMAIL` to create the first admin, sign in, then add
 everyone else from **Team**. Locally, sign-in emails are printed to the dev server log.
 
+- **Today** (home): who needs a first call, with a response timer (24 working hours; Sundays and
+  England & Wales bank holidays don't count — targets live in `src/lib/admin/response-time.ts`),
+  follow-ups due (yours first), today's bookings, and a few weekly numbers.
 - **Inbox** (`/admin/submissions`): every view, filter, search and the open record live in the URL.
-  Search covers names, emails, refs, message text and phone numbers in any format.
-  Keys: `j`/`k` next/previous, `/` search, `Esc` close.
-- **Record**: call/email buttons, status (with close reason), assignee, follow-up date, the
-  answers, CV preview/download, other submissions from the same person, notes and full history.
-- **Team** (admins): add people, change roles, remove access (signs them out, unassigns their work).
+  Search covers names, emails, refs, message text and phone numbers in any format. Tick rows to
+  change status, assign or export them together; "Export to CSV" exports everything matching.
+  Keys: `j`/`k` next/previous, `/` search, `Esc` close; on a record `a` assign to me, `s` status,
+  `f` follow-up, `n` note.
+- **Record**: call/email buttons, status (with close reason, and Undo), assignee, follow-up date,
+  the answers, CV preview/download, other submissions from the same person, placements, notes and
+  full history. Admins can **erase** a person (and their matching submissions) on request.
+- **Placements**: added from a job seeker's record (marks them Placed); listed, filtered by month
+  and employer, and exported from `/admin/placements`.
+- **Calendar**: bookings by week; two at the same time are flagged.
+- **Registrations** stay "Awaiting payment" until Stripe confirms (webhook at
+  `/api/stripe/webhook`, matched by the ref sent as `client_reference_id`, else the payer's email)
+  or someone clicks "Mark as paid". Either way the team alert is sent then.
+- **Team** and **Backups** (admins): add people, change roles, remove access; a full data backup is
+  saved every Sunday (last 8 kept, in the private Blob store). Restore with
+  `node scripts/restore-backup.mjs <file.json.gz>` into an empty database — it leaves out
+  everyone who has been erased.
 
 Security: `src/proxy.ts` only bounces visitors without a session cookie; every page, Server Action
 and the CV route re-checks the session and the user's role (`src/server/auth/session.ts`).
-CVs are streamed through `/admin/files/[id]` and each view is logged. `/admin` sends
-`noindex` and `no-store` headers.
+CVs are streamed through `/admin/files/[id]` and each view is logged; exports and erasures are
+logged too (counts and refs only, never personal details). `/admin` sends `noindex`, `no-store`
+and a nonce-based Content Security Policy.
 
 ## Forms
 

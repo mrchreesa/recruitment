@@ -7,7 +7,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if (await getCurrentUser()) redirect("/admin/submissions");
+  if (await getCurrentUser()) redirect("/admin/today");
   const { error } = await searchParams;
 
   return (

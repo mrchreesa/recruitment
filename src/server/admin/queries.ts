@@ -10,8 +10,13 @@ import { activity, files, notes, submissions, users } from "@/server/db/schema";
 
 export const PAGE_SIZE = 50;
 
-const UK = "Europe/London";
+export const UK = "Europe/London";
 const REGISTRATION_TYPES: SubmissionType[] = ["candidate_registration", "employer_registration"];
+
+/** Midnight at the start of today, UK time. */
+export function startOfTodayUk(now: Date = new Date()): Date {
+  return fromZonedTime(`${formatInTimeZone(now, UK, "yyyy-MM-dd")}T00:00:00`, UK);
+}
 
 /** End of today, UK time — "follow-up due" means due today or overdue. */
 export function endOfTodayUk(now: Date = new Date()): Date {
@@ -38,7 +43,7 @@ function searchCondition(q: string): SQL | undefined {
   return or(...parts);
 }
 
-function filterConditions(f: InboxFilters, meId: string, now: Date): SQL[] {
+export function filterConditions(f: InboxFilters, meId: string, now: Date): SQL[] {
   const where: SQL[] = [];
   if (f.view !== "all") where.push(eq(submissions.type, f.view));
 
