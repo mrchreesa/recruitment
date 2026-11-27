@@ -8,7 +8,12 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 
-let dbPromise: Promise<Db> | undefined;
+/**
+ * Kept on globalThis, not in module scope: Next can load this module more than once per process
+ * (route handlers and pages are bundled separately in dev). Two PGlite instances on one folder
+ * would each see only their own writes; two pg pools would just waste connections.
+ */
+const shared = globalThis as typeof globalThis & { __jobfatherDb?: Promise<Db> };
 
 /**
  * The app's database, created once per server instance.
@@ -17,11 +22,11 @@ let dbPromise: Promise<Db> | undefined;
  *   so `npm run dev` works with no setup.
  */
 export function getDb(): Promise<Db> {
-  dbPromise ??= createDb().catch((error) => {
-    dbPromise = undefined; // let the next request retry instead of caching the failure
+  shared.__jobfatherDb ??= createDb().catch((error) => {
+    shared.__jobfatherDb = undefined; // let the next request retry instead of caching the failure
     throw error;
   });
-  return dbPromise;
+  return shared.__jobfatherDb;
 }
 
 async function createDb(): Promise<Db> {

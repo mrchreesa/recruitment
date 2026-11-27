@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { serializeInbox, type InboxFilters } from "@/lib/admin/search-params";
+import type { InboxRow } from "@/server/admin/queries";
+import { cx } from "@/components/ui";
+import { ago, exact, initials, when } from "./format";
+import { STATUS_LABEL, STATUS_STYLE, TYPE_SHORT } from "./labels";
+
+export function StatusPill({ status }: { status: InboxRow["status"] }) {
+  return (
+    <span className={cx("inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[0.7rem] font-bold whitespace-nowrap", STATUS_STYLE[status])}>
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+/** The one or two facts that matter most for this kind of submission. */
+function keyFacts(row: InboxRow): string[] {
+  switch (row.type) {
+    case "job_seeker":
+      return [row.location, row.sector, row.availability].filter(Boolean) as string[];
+    case "employer_brief":
+      return [row.company, row.sector, row.staffCount && `${row.staffCount} staff`, row.urgency].filter(Boolean) as string[];
+    case "booking":
+      return [row.scheduledFor ? when(row.scheduledFor) : "No time picked", row.meetingType, row.topic].filter(Boolean) as string[];
+    case "contact":
+      return [row.reason, row.message].filter(Boolean) as string[];
+    default:
+      return [row.company, row.email].filter(Boolean) as string[];
+  }
+}
+
+const DAY = 86_400_000;
+
+export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: InboxFilters; now: Date }) {
+  if (rows.length === 0) {
+    const filtered = filters.q || filters.status.length || filters.assignee || filters.cv || filters.due;
+    return (
+      <div className="grid flex-1 place-items-center px-6 py-20 text-center">
+        <div>
+          <p className="font-display text-xl font-extrabold">{filtered ? "Nothing matches those filters." : "All clear — nothing here yet."}</p>
+          <p className="mt-2 text-[0.88rem] text-ink-3">
+            {filtered ? "Try fewer filters, or a different search." : "New submissions from the website will appear here."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ul role="list" className="divide-y divide-line" data-inbox-list>
+      {rows.map((row) => {
+        const open = filters.id === row.id;
+        const waiting = row.status === "new" && now.getTime() - row.createdAt.getTime() > DAY;
+        const overdue = row.followUpAt && row.followUpAt.getTime() < now.getTime() && !["closed", "archived", "placed"].includes(row.status);
+        return (
+          <li key={row.id}>
+            <Link
+              href={serializeInbox("/admin/submissions", { ...filters, id: row.id })}
+              scroll={false}
+              data-row-id={row.id}
+              aria-current={open ? "true" : undefined}
+              className={cx(
+                "group flex gap-3 px-4 py-3 transition-colors md:px-6",
+                open ? "bg-grape-soft/70" : "hover:bg-cream/60",
+              )}
+            >
+              <span
+                className={cx(
+                  "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                  row.status === "new" ? (waiting ? "bg-coral" : "bg-zest-deep") : "bg-transparent",
+                )}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className={cx("truncate text-[0.92rem]", row.status === "new" ? "font-extrabold" : "font-semibold")}>{row.name}</span>
+                  <span className="shrink-0 text-[0.72rem] text-ink-3">{TYPE_SHORT[row.type]}</span>
+                  <time dateTime={row.createdAt.toISOString()} title={exact(row.createdAt)} className={cx("ml-auto shrink-0 text-[0.74rem] tabular-nums", waiting ? "font-bold text-coral" : "text-ink-3")}>
+                    {ago(row.createdAt, now)}
+                  </time>
+                </span>
+                <span className="mt-0.5 block truncate text-[0.8rem] text-ink-2">{keyFacts(row).join(" · ") || row.email}</span>
+                <span className="mt-1.5 flex items-center gap-2">
+                  <StatusPill status={row.status} />
+                  {row.hasCv && <span className="rounded-full border border-line px-2 py-0.5 text-[0.68rem] font-semibold text-ink-3">CV</span>}
+                  {row.followUpAt && (
+                    <span className={cx("text-[0.72rem]", overdue ? "font-bold text-coral" : "text-ink-3")} title={exact(row.followUpAt)}>
+                      Follow up {when(row.followUpAt)}
+                    </span>
+                  )}
+                  <span className="ml-auto text-[0.7rem] text-ink-3">{row.ref}</span>
+                  {row.assigneeName ? (
+                    <span title={`Assigned to ${row.assigneeName}`} className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-grape-soft text-[0.62rem] font-bold text-grape-mid">
+                      {initials(row.assigneeName)}
+                    </span>
+                  ) : (
+                    <span title="Unassigned" className="h-6 w-6 shrink-0 rounded-full border border-dashed border-ink/20" />
+                  )}
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function Pagination({ filters, total, pageSize }: { filters: InboxFilters; total: number; pageSize: number }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(filters.page, pages);
+  if (pages <= 1) return null;
+  const link = (p: number) => serializeInbox("/admin/submissions", { ...filters, page: p === 1 ? null : p });
+  const btn = "rounded-full border border-line px-3 py-1 text-[0.78rem] font-semibold hover:border-ink";
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-between border-t border-line px-4 py-3 text-[0.8rem] text-ink-3 md:px-6">
+      <span>
+        Page {page} of {pages} · {total} total
+      </span>
+      <span className="flex gap-2">
+        {page > 1 && (
+          <Link href={link(page - 1)} className={btn}>
+            Previous
+          </Link>
+        )}
+        {page < pages && (
+          <Link href={link(page + 1)} className={btn}>
+            Next
+          </Link>
+        )}
+      </span>
+    </nav>
+  );
+}

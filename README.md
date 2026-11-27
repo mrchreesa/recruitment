@@ -26,6 +26,24 @@ npm run dev      # http://localhost:3000
 | `/book` | **Booking form** with a live day picker and time slots |
 | `/contact` | Routing cards, **contact form**, opening hours, illustrative office map |
 
+## Admin panel (`/admin`)
+
+Invite-only, no passwords: team members sign in with an emailed link (or a 6-digit code if a mail
+scanner breaks the link). Set `ADMIN_BOOTSTRAP_EMAIL` to create the first admin, sign in, then add
+everyone else from **Team**. Locally, sign-in emails are printed to the dev server log.
+
+- **Inbox** (`/admin/submissions`): every view, filter, search and the open record live in the URL.
+  Search covers names, emails, refs, message text and phone numbers in any format.
+  Keys: `j`/`k` next/previous, `/` search, `Esc` close.
+- **Record**: call/email buttons, status (with close reason), assignee, follow-up date, the
+  answers, CV preview/download, other submissions from the same person, notes and full history.
+- **Team** (admins): add people, change roles, remove access (signs them out, unassigns their work).
+
+Security: `src/proxy.ts` only bounces visitors without a session cookie; every page, Server Action
+and the CV route re-checks the session and the user's role (`src/server/auth/session.ts`).
+CVs are streamed through `/admin/files/[id]` and each view is logged. `/admin` sends
+`noindex` and `no-store` headers.
+
 ## Forms
 
 Each form posts to the `submitForm` Server Action (`src/app/actions/submit.ts`), which runs

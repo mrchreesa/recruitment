@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
+  boolean,
   customType,
   index,
   integer,
@@ -11,12 +13,91 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { CLOSE_REASONS, type UserRole } from "@/lib/admin/constants";
 import { STATUSES, SUBMISSION_TYPES, type SubmissionType } from "@/lib/forms/definitions";
 
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
+/* ------------------------------------------------------------------ */
+/* Team members & sign-in (Better Auth tables; property names are what */
+/* Better Auth expects, table names are ours)                          */
+/* ------------------------------------------------------------------ */
+
+export { USER_ROLES, CLOSE_REASONS, type UserRole, type CloseReason } from "@/lib/admin/constants";
+
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  /** admin: manages the team and can erase people; staff: everything else. */
+  role: text("role").$type<UserRole>().notNull().default("staff"),
+  /** Set when an admin removes someone's access; they can no longer sign in. */
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const accounts = pgTable("accounts", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("verifications_identifier_idx").on(t.identifier)],
+);
+
+/** Better Auth's own sign-in rate limiting, kept in Postgres so it holds across serverless instances. */
+export const authRateLimits = pgTable("auth_rate_limits", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
 export const submissionType = pgEnum("submission_type", SUBMISSION_TYPES);
 export const submissionStatus = pgEnum("submission_status", STATUSES);
+export const closeReason = pgEnum("close_reason", CLOSE_REASONS);
 export const activityKind = pgEnum("activity_kind", [
   "created",
   "status_changed",
@@ -60,8 +141,9 @@ export const submissions = pgTable(
     ref: text("ref").notNull().unique(),
     type: submissionType("type").notNull(),
     status: submissionStatus("status").notNull(),
-    /** Better Auth user id; the foreign key arrives with the auth tables in phase 2. */
-    assigneeId: text("assignee_id"),
+    /** Why it was closed; only set while status is "closed". */
+    closeReason: closeReason("close_reason"),
+    assigneeId: text("assignee_id").references(() => users.id, { onDelete: "set null" }),
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
 
     name: text("name").notNull(),
@@ -125,14 +207,29 @@ export const activity = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
-    /** Better Auth user id; null means the system did it. */
-    actorId: text("actor_id"),
+    /** Team member who did it; null means the system did it. */
+    actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
     kind: activityKind("kind").notNull(),
     /** Ids, enum values and dates only — never names, contact details or note text. */
     data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("activity_submission_idx").on(t.submissionId, t.createdAt)],
+);
+
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+  },
+  (t) => [index("notes_submission_idx").on(t.submissionId, t.createdAt)],
 );
 
 export const rateLimits = pgTable("rate_limits", {
