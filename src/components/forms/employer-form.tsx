@@ -18,6 +18,7 @@ import {
 export function EmployerForm({ id = "brief" }: { id?: string }) {
   return (
     <FormShell
+      type="employer_brief"
       id={id}
       submitLabel="Send hiring brief"
       accent="grape"

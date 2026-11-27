@@ -1,18 +1,24 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
+import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { submitForm } from "@/app/actions/submit";
 import { contact } from "@/lib/content";
+import type { SubmissionType } from "@/lib/forms/definitions";
+import { IDLE, type SubmitState } from "@/lib/forms/submit-state";
 import { Button, Eyebrow, cx } from "../ui";
-import { Field } from "./form-kit";
+import { Field, FormGuards, SubmitProblem } from "./form-kit";
 
 type Fee = { label: ReactNode; price: string; per: string };
 
 /**
- * Collects the registrant's details, then hands off to a Stripe Payment Link.
- * The email is passed through as `prefilled_email` so they don't retype it at checkout.
+ * Collects the registrant's details, saves them (as "awaiting payment"), then hands off to a
+ * Stripe Payment Link. The email goes through as `prefilled_email` so they don't retype it, and
+ * the submission ref as `client_reference_id` so the payment can be matched back to this record.
  * While `paymentUrl` is empty (links not set up yet) it shows a call-us fallback instead.
  */
 function RegistrationCard({
+  type,
   id,
   eyebrow,
   title,
@@ -23,6 +29,7 @@ function RegistrationCard({
   payLabel,
   surface,
 }: {
+  type: SubmissionType;
   id: string;
   eyebrow: string;
   title: string;
@@ -34,17 +41,31 @@ function RegistrationCard({
   surface: string;
 }) {
   const [unavailable, setUnavailable] = useState(false);
+  const [state, setState] = useState<SubmitState>(IDLE);
+  const [pending, startTransition] = useTransition();
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (pending) return;
     if (!paymentUrl) {
       setUnavailable(true);
       return;
     }
-    const email = new FormData(e.currentTarget).get("email");
-    const url = new URL(paymentUrl);
-    if (typeof email === "string" && email) url.searchParams.set("prefilled_email", email);
-    window.location.assign(url.toString());
+    const data = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await submitForm(type, IDLE, data);
+      if (result.status !== "success") {
+        setState(result);
+        turnstileRef.current?.reset();
+        return;
+      }
+      const email = data.get("email");
+      const url = new URL(paymentUrl);
+      if (typeof email === "string" && email) url.searchParams.set("prefilled_email", email);
+      if (result.ref) url.searchParams.set("client_reference_id", result.ref);
+      window.location.assign(url.toString());
+    });
   };
 
   return (
@@ -77,6 +98,9 @@ function RegistrationCard({
 
         {notes}
 
+        <FormGuards turnstileRef={turnstileRef} />
+        <SubmitProblem state={state} type={type} />
+
         <div className="mt-auto pt-3">
           {unavailable ? (
             <p role="status" className="rounded-2xl border-2 border-ink bg-butter-soft px-5 py-4 text-[0.9rem] leading-relaxed text-ink">
@@ -88,8 +112,8 @@ function RegistrationCard({
             </p>
           ) : (
             <>
-              <Button type="submit" variant="zest" size="lg" full>
-                {payLabel}
+              <Button type="submit" variant="zest" size="lg" full disabled={pending} arrow={!pending}>
+                {pending ? "One moment…" : payLabel}
               </Button>
               <p className="mt-3 text-center text-[0.76rem] text-ink-3">
                 You&rsquo;ll continue to our secure payment page.
@@ -105,6 +129,7 @@ function RegistrationCard({
 export function CandidateRegistration({ paymentUrl }: { paymentUrl: string }) {
   return (
     <RegistrationCard
+      type="candidate_registration"
       id="candidate"
       eyebrow="Your name"
       title="Registering as a Volunteer Parachute Candidate"
@@ -129,6 +154,7 @@ export function CandidateRegistration({ paymentUrl }: { paymentUrl: string }) {
 export function EmployerRegistration({ paymentUrl }: { paymentUrl: string }) {
   return (
     <RegistrationCard
+      type="employer_registration"
       id="employer"
       eyebrow="Your company"
       title="Registering as an Employer"

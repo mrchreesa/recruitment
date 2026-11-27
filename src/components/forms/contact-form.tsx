@@ -1,17 +1,12 @@
 "use client";
 
+import { contactReasons } from "@/lib/forms/options";
 import { Check, ChipGroup, Field, FormSection, FormShell, TextareaField } from "./form-kit";
-
-const reasons = [
-  "I'm looking for work",
-  "I want to hire staff",
-  "I'm already registered",
-  "Something else",
-];
 
 export function ContactForm({ id = "contact-form" }: { id?: string }) {
   return (
     <FormShell
+      type="contact"
       id={id}
       submitLabel="Send message"
       accent="coral"
@@ -20,7 +15,7 @@ export function ContactForm({ id = "contact-form" }: { id?: string }) {
       footnote="We aim to reply within one working day, Monday to Saturday."
     >
       <FormSection step="1" title="Who's getting in touch">
-        <ChipGroup label="I'm contacting you because…" options={reasons} single />
+        <ChipGroup label="I'm contacting you because…" name="reason" options={contactReasons} single />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Your name" name="name" required autoComplete="name" placeholder="Jordan Okafor" />
           <Field label="Email address" name="email" type="email" required autoComplete="email" placeholder="you@email.com" />

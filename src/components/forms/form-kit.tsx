@@ -1,12 +1,25 @@
 "use client";
 
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { upload } from "@vercel/blob/client";
 import {
+  createContext,
+  useActionState,
+  useContext,
+  useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
   type ReactNode,
 } from "react";
+import { submitForm } from "@/app/actions/submit";
+import { contact } from "@/lib/content";
+import { CV_ACCEPT, cvBlobPath, cvFileProblem } from "@/lib/forms/cv";
+import { FIELD_LABELS, type SubmissionType } from "@/lib/forms/definitions";
+import { HONEYPOT_FIELD, IDLE, type SubmitState } from "@/lib/forms/submit-state";
 import { Button, cx } from "../ui";
 
 /* ------------------------------------------------------------------ */
@@ -153,12 +166,15 @@ export function TextareaField({
 
 export function ChipGroup({
   label,
+  name,
   options,
   hint,
   className,
   single,
 }: {
   label: string;
+  /** Field name the picked chips are submitted under (one hidden input per pick). */
+  name: string;
   options: readonly string[];
   hint?: string;
   className?: string;
@@ -204,6 +220,9 @@ export function ChipGroup({
           );
         })}
       </div>
+      {picked.map((p) => (
+        <input key={p} type="hidden" name={name} value={p} />
+      ))}
     </fieldset>
   );
 }
@@ -212,6 +231,22 @@ export function ChipGroup({
 /* CV drop zone                                                        */
 /* ------------------------------------------------------------------ */
 
+/** Lets a child (the CV uploader) hold the submit button while it's busy. */
+const FormBusyContext = createContext<(busy: boolean) => void>(() => {});
+
+type Upload =
+  | { kind: "idle" }
+  | { kind: "uploading"; name: string; size: string; pct: number }
+  | { kind: "done"; name: string; size: string; bytes: number; type: string; path: string }
+  | { kind: "error"; message: string };
+
+const kb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/**
+ * Uploads the CV straight to private storage as soon as it's picked (CVs can be 10MB —
+ * too big to send with the form), then submits only the stored path. A failed upload
+ * never blocks the form: people can always send their details without a CV.
+ */
 export function FileDrop({
   label = "Upload your CV",
   hint = "PDF, DOC or DOCX · max 10MB",
@@ -222,13 +257,41 @@ export function FileDrop({
   className?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<{ name: string; size: string } | null>(null);
+  const [state, setState] = useState<Upload>({ kind: "idle" });
   const [dragging, setDragging] = useState(false);
+  const setBusy = useContext(FormBusyContext);
 
-  const accept = (f: File | undefined) => {
+  const accept = async (f: File | undefined) => {
     if (!f) return;
-    setFile({ name: f.name, size: `${Math.max(1, Math.round(f.size / 1024))} KB` });
+    const problem = cvFileProblem(f);
+    if (problem) {
+      setState({ kind: "error", message: problem });
+      return;
+    }
+    setState({ kind: "uploading", name: f.name, size: kb(f.size), pct: 0 });
+    setBusy(true);
+    try {
+      const blob = await upload(cvBlobPath(f.name), f, {
+        access: "private",
+        handleUploadUrl: "/api/uploads/cv",
+        contentType: f.type || undefined,
+        onUploadProgress: ({ percentage }) =>
+          setState((s) => (s.kind === "uploading" ? { ...s, pct: Math.round(percentage) } : s)),
+      });
+      setState({ kind: "done", name: f.name, size: kb(f.size), bytes: f.size, type: f.type, path: blob.pathname });
+    } catch (error) {
+      console.error("[cv] upload failed", error);
+      setState({
+        kind: "error",
+        message: "Your CV didn't upload. Please try again — or send the form without it and we'll ask for it later.",
+      });
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
   };
+
+  const clear = () => setState({ kind: "idle" });
 
   return (
     <div className={className}>
@@ -237,27 +300,41 @@ export function FileDrop({
         <span className="text-[0.72rem] text-ink-3">{hint}</span>
       </div>
 
-      {file ? (
+      {state.kind === "uploading" || state.kind === "done" ? (
         <div className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-zest-soft p-4 animate-pop">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2 border-ink bg-zest">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#14121A" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" />
-            </svg>
+            {state.kind === "uploading" ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-ink/25 border-t-ink" />
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#14121A" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" />
+              </svg>
+            )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[0.9rem] font-bold text-ink">{file.name}</span>
-            <span className="block text-[0.76rem] text-ink-3">{file.size} · ready to send</span>
+            <span className="block truncate text-[0.9rem] font-bold text-ink">{state.name}</span>
+            {state.kind === "uploading" ? (
+              <>
+                <span className="block text-[0.76rem] text-ink-3" aria-live="polite">
+                  Uploading… {state.pct}%
+                </span>
+                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white">
+                  <span className="block h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${state.pct}%` }} />
+                </span>
+              </>
+            ) : (
+              <span className="block text-[0.76rem] text-ink-3">{state.size} · uploaded</span>
+            )}
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              setFile(null);
-              if (inputRef.current) inputRef.current.value = "";
-            }}
-            className="shrink-0 rounded-full border-2 border-ink/20 px-3 py-1.5 text-[0.76rem] font-semibold text-ink-2 transition-colors hover:border-ink hover:text-ink"
-          >
-            Remove
-          </button>
+          {state.kind === "done" && (
+            <button
+              type="button"
+              onClick={clear}
+              className="shrink-0 rounded-full border-2 border-ink/20 px-3 py-1.5 text-[0.76rem] font-semibold text-ink-2 transition-colors hover:border-ink hover:text-ink"
+            >
+              Remove
+            </button>
+          )}
         </div>
       ) : (
         <div
@@ -269,7 +346,7 @@ export function FileDrop({
           onDrop={(e) => {
             e.preventDefault();
             setDragging(false);
-            accept(e.dataTransfer.files?.[0]);
+            void accept(e.dataTransfer.files?.[0]);
           }}
           onClick={() => inputRef.current?.click()}
           className={cx(
@@ -293,12 +370,29 @@ export function FileDrop({
         </div>
       )}
 
+      {state.kind === "error" && (
+        <p role="alert" className="mt-2.5 text-[0.8rem] leading-relaxed font-semibold text-coral">
+          {state.message}
+        </p>
+      )}
+
+      {state.kind === "done" && (
+        <>
+          <input type="hidden" name="cvPath" value={state.path} />
+          <input type="hidden" name="cvName" value={state.name} />
+          <input type="hidden" name="cvSize" value={state.bytes} />
+          <input type="hidden" name="cvType" value={state.type} />
+        </>
+      )}
+
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.doc,.docx,.rtf,.txt"
+        accept={CV_ACCEPT}
         className="sr-only"
-        onChange={(e) => accept(e.target.files?.[0])}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => void accept(e.target.files?.[0])}
       />
     </div>
   );
@@ -338,19 +432,90 @@ export function Check({
 }
 
 /* ------------------------------------------------------------------ */
-/* Form shell — fake submit + success state                            */
+/* Spam guards — shared by every public form                           */
 /* ------------------------------------------------------------------ */
 
-export function FormShell({
-  children,
-  submitLabel,
-  successTitle,
-  successBody,
-  footnote,
-  accent = "zest",
-  id,
-  next,
-}: {
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+/**
+ * Invisible-unless-needed Cloudflare Turnstile check plus a honeypot field bots fill in and
+ * people never see. Renders no Turnstile at all until the site key is configured.
+ */
+export function FormGuards({ turnstileRef }: { turnstileRef: React.RefObject<TurnstileInstance | null> }) {
+  return (
+    <>
+      <div aria-hidden="true" className="sr-only">
+        <label>
+          Leave this empty
+          <input type="text" name={HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" defaultValue="" />
+        </label>
+      </div>
+      {TURNSTILE_SITE_KEY && (
+        <Turnstile
+          ref={turnstileRef}
+          siteKey={TURNSTILE_SITE_KEY}
+          options={{ appearance: "interaction-only", size: "flexible" }}
+        />
+      )}
+    </>
+  );
+}
+
+/** The on-screen message for a failed submit, or null. */
+export function SubmitProblem({ state, type }: { state: SubmitState; type: SubmissionType }) {
+  if (state.status === "idle" || state.status === "success") return null;
+
+  const phone = (
+    <a href={contact.phoneHref} className="font-bold text-grape underline underline-offset-2">
+      {contact.phone}
+    </a>
+  );
+
+  let title: string;
+  let body: ReactNode;
+  switch (state.status) {
+    case "invalid": {
+      const labels: Record<string, string> = { ...FIELD_LABELS[type], consent: "Consent", cvPath: "Your CV" };
+      title = "Please check a couple of things.";
+      body = (
+        <ul className="mt-1 list-disc pl-5">
+          {Object.entries(state.fieldErrors).map(([field, message]) => (
+            <li key={field}>
+              <span className="font-semibold">{labels[field] ?? field}:</span> {message}
+            </li>
+          ))}
+        </ul>
+      );
+      break;
+    }
+    case "rate_limited":
+      title = "Too many attempts.";
+      body = <>Please wait a few minutes and try again, or call us on {phone}.</>;
+      break;
+    case "verification_failed":
+      title = "We couldn't confirm you're not a robot.";
+      body = <>Please try again, or call us on {phone}.</>;
+      break;
+    default:
+      title = "Sorry — that didn't send.";
+      body = <>Please try again, or call us on {phone}. Nothing you typed has been cleared.</>;
+  }
+
+  return (
+    <div role="alert" className="rounded-2xl border-2 border-coral bg-coral/10 px-5 py-4 text-[0.88rem] leading-relaxed text-ink">
+      <p className="font-bold">{title}</p>
+      <div className="text-ink-2">{body}</div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Form shell — saves the submission, then shows the success state     */
+/* ------------------------------------------------------------------ */
+
+type FormShellProps = {
+  /** Which kind of submission this form saves as. */
+  type: SubmissionType;
   children: ReactNode;
   submitLabel: string;
   successTitle: string;
@@ -360,16 +525,50 @@ export function FormShell({
   next?: { href: string; label: string };
   accent?: "zest" | "grape" | "coral";
   id?: string;
-}) {
-  const [state, setState] = useState<"idle" | "sending" | "done">("idle");
+};
+
+export function FormShell(props: FormShellProps) {
+  // "Send another" remounts the form, which resets its fields and its submit state.
+  const [round, setRound] = useState(0);
+  return <FormShellRound key={round} {...props} onSendAnother={() => setRound((r) => r + 1)} />;
+}
+
+function FormShellRound({
+  type,
+  children,
+  submitLabel,
+  successTitle,
+  successBody,
+  footnote,
+  accent = "zest",
+  id,
+  next,
+  onSendAnother,
+}: FormShellProps & { onSendAnother: () => void }) {
+  const action = useMemo(() => submitForm.bind(null, type), [type]);
+  const [state, formAction, pending] = useActionState(action, IDLE);
+  const [, startTransition] = useTransition();
+  const [uploading, setUploading] = useState(false);
+  const turnstileRef = useRef<TurnstileInstance | null>(null);
+  const problemRef = useRef<HTMLDivElement>(null);
+
+  // Turnstile tokens are single-use: get a fresh one after any failed attempt, and bring the message into view.
+  useEffect(() => {
+    if (state.status !== "idle" && state.status !== "success") {
+      turnstileRef.current?.reset();
+      problemRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [state]);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    // Submitting by hand (not via `action=`) stops React clearing the fields, so a failed send keeps everything typed.
     e.preventDefault();
-    setState("sending");
-    window.setTimeout(() => setState("done"), 1100);
+    if (uploading || pending) return;
+    const data = new FormData(e.currentTarget);
+    startTransition(() => formAction(data));
   };
 
-  if (state === "done") {
+  if (state.status === "success") {
     return (
       <div
         id={id}
@@ -388,27 +587,35 @@ export function FormShell({
           </Button>
           <button
             type="button"
-            onClick={() => setState("idle")}
+            onClick={onSendAnother}
             className="rounded-full border-2 border-ink/25 px-5 py-3 text-[0.9rem] font-semibold text-ink-2 transition-colors hover:border-ink hover:text-ink"
           >
             Send another
           </button>
         </div>
-        <p className="mt-7 text-[0.74rem] text-ink-3">
-          Demo only — nothing was actually submitted.
-        </p>
       </div>
     );
   }
+
+  const busy = pending || uploading;
 
   return (
     <form
       id={id}
       onSubmit={onSubmit}
       noValidate={false}
+      aria-busy={busy}
       className="rounded-5xl border-2 border-ink bg-white p-6 shadow-block-lg sm:p-9"
     >
-      <div className="flex flex-col gap-6">{children}</div>
+      <FormBusyContext.Provider value={setUploading}>
+        <div className="flex flex-col gap-6">{children}</div>
+      </FormBusyContext.Provider>
+
+      <FormGuards turnstileRef={turnstileRef} />
+
+      <div ref={problemRef} className="mt-6 empty:hidden">
+        <SubmitProblem state={state} type={type} />
+      </div>
 
       <div className="mt-8 flex flex-col gap-4 border-t border-line pt-7 sm:flex-row sm:items-center sm:justify-between">
         {footnote ? (
@@ -420,14 +627,14 @@ export function FormShell({
           type="submit"
           variant={accent}
           size="lg"
-          disabled={state === "sending"}
-          arrow={state !== "sending"}
-          className={cx("shrink-0", state === "sending" && "opacity-80")}
+          disabled={busy}
+          arrow={!busy}
+          className={cx("shrink-0", busy && "opacity-80")}
         >
-          {state === "sending" ? (
+          {busy ? (
             <span className="flex items-center gap-2.5">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink/25 border-t-ink" />
-              Sending…
+              {uploading ? "Uploading CV…" : "Sending…"}
             </span>
           ) : (
             submitLabel

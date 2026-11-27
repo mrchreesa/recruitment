@@ -21,6 +21,7 @@ import {
 export function JobSeekerForm({ id = "apply" }: { id?: string }) {
   return (
     <FormShell
+      type="job_seeker"
       id={id}
       submitLabel="Send my details"
       accent="zest"
@@ -77,7 +78,7 @@ export function JobSeekerForm({ id = "apply" }: { id?: string }) {
             className="sm:col-span-2"
           />
         </div>
-        <ChipGroup label="Weekly pattern that suits you" options={rotationOptions} hint="Pick as many as you like" />
+        <ChipGroup label="Weekly pattern that suits you" name="rotation" options={rotationOptions} hint="Pick as many as you like" />
       </FormSection>
 
       <FormSection step="3" title="Your CV">

@@ -1,19 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { bookingTopics, callTypes, saturdaySlots, weekdaySlots } from "@/lib/forms/options";
 import { Check, ChipGroup, Field, FormSection, FormShell, TextareaField } from "./form-kit";
 import { cx } from "../ui";
-
-/* Slots sit inside opening hours: Mon–Fri 9:30am–4:30pm, Saturday 10am–3pm. */
-const weekdaySlots = ["9:30am", "10:30am", "11:30am", "12:30pm", "1:30pm", "2:30pm", "3:30pm"];
-const saturdaySlots = ["10:00am", "11:00am", "12:00pm", "1:00pm", "2:00pm"];
-const callTypes = ["Phone call", "Video call", "In person"];
-const topics = [
-  "Hiring a Volunteer Parachute Candidate",
-  "Registering my company",
-  "Rates & how it works",
-  "I'm looking for work",
-];
 
 type Day = { key: string; weekday: string; date: string; month: string; saturday: boolean };
 
@@ -59,13 +49,17 @@ export function BookingForm({ id = "booking" }: { id?: string }) {
 
   return (
     <FormShell
+      type="booking"
       id={id}
       submitLabel="Confirm my consultation"
       accent="grape"
-      successTitle="You're booked in."
-      successBody="A calendar invite is on its way to your inbox with a dial-in link and your consultant's direct number. Need to move it? Just reply to that email."
+      successTitle="Thanks, we've got your booking."
+      successBody="One of the team will be in touch shortly to confirm your call."
       footnote="Free, no obligation, and normally about 20 minutes."
     >
+      {day && <input type="hidden" name="day" value={day} />}
+      {slot && <input type="hidden" name="slot" value={slot} />}
+
       <FormSection step="1" title="Pick a day">
         {!days ? (
           <div className="flex gap-2.5 overflow-hidden">
@@ -134,14 +128,14 @@ export function BookingForm({ id = "booking" }: { id?: string }) {
       </FormSection>
 
       <FormSection step="3" title="Your details">
-        <ChipGroup label="How should we meet?" options={callTypes} single />
+        <ChipGroup label="How should we meet?" name="meetingType" options={callTypes} single />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Full name" name="name" required autoComplete="name" placeholder="Sarah Whitfield" />
           <Field label="Company" name="company" autoComplete="organization" placeholder="Your company" hint="If applicable" />
           <Field label="Email address" name="email" type="email" required autoComplete="email" placeholder="you@company.co.uk" />
           <Field label="Phone number" name="phone" type="tel" required autoComplete="tel" placeholder="07700 900123" />
         </div>
-        <ChipGroup label="What's it about?" options={topics} single />
+        <ChipGroup label="What's it about?" name="topic" options={bookingTopics} single />
         <TextareaField
           label="Anything we should know first?"
           name="message"

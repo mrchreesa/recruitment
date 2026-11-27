@@ -1,8 +1,8 @@
 # LOGO Recruitment — demo site
 
-A design demo for a UK recruitment agency. Eight pages, conversion-focused, built
-to be shown to a client. **Nothing is wired to a backend** — forms validate and show
-a success state, then stop.
+A UK recruitment agency site. Every form submission is saved to Postgres (Neon),
+CVs go to private Vercel Blob storage, and the team gets an email alert. An admin panel
+to work through submissions is next — see `docs/superpowers/specs/2026-11-27-admin-panel-design.md`.
 
 ## Run it
 
@@ -26,12 +26,25 @@ npm run dev      # http://localhost:3000
 | `/book` | **Booking form** with a live day picker and time slots |
 | `/contact` | Routing cards, **contact form**, opening hours, illustrative office map |
 
-## Forms (demo behaviour)
+## Forms
 
-All four forms use native HTML5 validation, then fake a 1.1s submit and swap to an
-animated confirmation card. To make one real, replace the `onSubmit` in
-`src/components/forms/form-kit.tsx` (`FormShell`) with a POST to your endpoint —
-that's the only place submission is handled.
+Each form posts to the `submitForm` Server Action (`src/app/actions/submit.ts`), which runs
+`handleSubmission` (`src/server/submissions/handle.ts`): honeypot → Turnstile → rate limit →
+Zod validation (`src/lib/forms/schemas.ts`) → save → alert email (bookings include contact details;
+other types only a name and link; registrations alert once paid). Registrations save first, then
+redirect to Stripe with `client_reference_id` set to the submission ref.
+
+CVs upload straight from the browser to a private Blob store via `/api/uploads/cv`; a daily cron
+(`/api/cron/cleanup-cvs`) deletes uploads that never became a submission.
+
+```bash
+npm test             # Vitest — runs against an in-memory Postgres (PGlite)
+npm run db:generate  # after editing src/server/db/schema.ts
+npm run db:migrate   # applies migrations to DATABASE_URL (also runs before every build)
+```
+
+Settings are listed in `.env.example`. Locally nothing is required: without `DATABASE_URL` the
+app uses a PGlite database in `.data/`, and email, Turnstile and CV uploads switch off.
 
 | Form | Component | Fields |
 | --- | --- | --- |
