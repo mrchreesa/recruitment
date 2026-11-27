@@ -11,6 +11,9 @@ import { cx } from "@/components/ui";
 import { loadInboxParams, serializeInbox } from "@/lib/admin/search-params";
 import { getSubmissionDetail, listAssignees, listSubmissions } from "@/server/admin/queries";
 import { employerOptions, placementsFor } from "@/server/admin/views";
+import { matchesFor } from "@/server/admin/matching";
+import { isSaveableQuery, listSavedViews, normaliseInboxQuery } from "@/server/admin/saved-views";
+import { SavedViewControl } from "@/components/admin/saved-view-control";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 
@@ -25,15 +28,18 @@ export default async function SubmissionsPage({ searchParams }: Props) {
   const db = await getDb();
   const now = new Date();
 
-  const [list, people, detail] = await Promise.all([
+  const [list, people, detail, savedViews] = await Promise.all([
     listSubmissions(db, filters, me.id, now),
     listAssignees(db),
     filters.id ? getSubmissionDetail(db, filters.id) : Promise.resolve(null),
+    listSavedViews(db, me.id),
   ]);
+  const viewQuery = normaliseInboxQuery(serializeInbox("", filters));
+  const savedView = savedViews.find((v) => v.query === viewQuery) ?? null;
   const placeable = detail && (detail.submission.type === "job_seeker" || detail.submission.type === "candidate_registration");
-  const [placements, employers] = detail
-    ? await Promise.all([placementsFor(db, detail.submission.id), placeable ? employerOptions(db) : Promise.resolve([])])
-    : [[], []];
+  const [placements, employers, matches] = detail
+    ? await Promise.all([placementsFor(db, detail.submission.id), placeable ? employerOptions(db) : Promise.resolve([]), matchesFor(db, detail.submission.id)])
+    : [[], [], []];
 
   const closeHref = serializeInbox("/admin/submissions", { ...filters, id: null });
   const hrefs = list.rows.map((r) => serializeInbox("/admin/submissions", { ...filters, id: r.id }));
@@ -46,7 +52,10 @@ export default async function SubmissionsPage({ searchParams }: Props) {
       <section aria-label={title} className={cx("flex min-w-0 flex-col border-line lg:border-r", filters.id && "hidden lg:flex")}>
         <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-3 md:px-6">
           <h1 className="font-display text-2xl font-extrabold tracking-tight">{title}</h1>
-          <span className="text-[0.8rem] text-ink-3">{list.total} shown</span>
+          <span className="flex items-center gap-3 text-[0.8rem] text-ink-3">
+            <SavedViewControl query={isSaveableQuery(viewQuery) ? viewQuery : ""} saved={savedView} />
+            <span className="shrink-0">{list.total} shown</span>
+          </span>
         </div>
         <Suspense>
           <InboxFilters people={people} registrations={registrations} />
@@ -73,7 +82,7 @@ export default async function SubmissionsPage({ searchParams }: Props) {
 
       <section aria-label="Selected submission" className={cx("min-w-0 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto", !filters.id && "hidden lg:block")}>
         {detail ? (
-          <DetailPanel detail={detail} people={people} me={me} closeHref={closeHref} now={now} placements={placements} employers={employers} />
+          <DetailPanel detail={detail} people={people} me={me} closeHref={closeHref} now={now} placements={placements} employers={employers} matches={matches} />
         ) : filters.id ? (
           <div className="grid h-full place-items-center p-10 text-center">
             <div>

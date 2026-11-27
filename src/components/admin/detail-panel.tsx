@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { FIELD_LABELS, TYPE_LABEL } from "@/lib/forms/definitions";
 import type { SubmissionDetail } from "@/server/admin/queries";
 import type { PlacementRow } from "@/server/admin/views";
+import type { MatchRow } from "@/server/admin/matching";
 import { cx } from "@/components/ui";
 import { ago, exact, fileSize, when } from "./format";
 import { StatusPill } from "./inbox-list";
-import { CLOSE_REASON_LABEL, STATUS_LABEL } from "./labels";
+import { CLOSE_REASON_LABEL, MATCH_STAGE_LABEL, STATUS_LABEL } from "./labels";
+import { HiredNudge, MatchPicker, MatchStageSelect, RemoveMatch } from "./matching-controls";
+import type { MatchStage } from "@/lib/admin/constants";
 import { CvPreview, EditableNote, NoteComposer, RecordControls } from "./record-controls";
 import { EraseDialog, PlacementForm, RemovePlacement } from "./workflow-controls";
 import type { CloseReason } from "@/lib/admin/constants";
@@ -36,7 +39,7 @@ function answerText(value: unknown, field: string): string {
 
 type Event = SubmissionDetail["events"][number];
 
-function describe(event: Event, people: Map<string, string>): string {
+function describe(event: Event, people: Map<string, string>, records: Map<string, string>): string {
   const who = event.actorName ?? "Someone";
   const d = event.data as Record<string, unknown>;
   switch (event.kind) {
@@ -57,12 +60,28 @@ function describe(event: Event, people: Map<string, string>): string {
       return `${who} added a placement starting ${when(new Date(`${d.startDate as string}T12:00:00Z`)).split(",")[0]}`;
     case "placement_removed":
       return `${who} removed a placement`;
+    case "match_added":
+      return d.candidateId
+        ? `${who} put ${records.get(d.candidateId as string) ?? "a candidate"} forward`
+        : `${who} put them forward to ${records.get(d.employerId as string) ?? "an employer"}`;
+    case "match_stage_changed": {
+      const other = records.get((d.candidateId ?? d.employerId) as string);
+      const stage = MATCH_STAGE_LABEL[d.to as MatchStage].toLowerCase();
+      return d.candidateId
+        ? `${who} moved ${other ?? "a candidate"} to ${stage}`
+        : `${who} moved them to ${stage} with ${other ?? "an employer"}`;
+    }
+    case "match_removed":
+      return d.candidateId
+        ? `${who} took ${records.get(d.candidateId as string) ?? "a candidate"} off the shortlist`
+        : `${who} took them off ${records.get(d.employerId as string) ?? "an employer"}'s shortlist`;
     default:
       return `${who}: ${event.kind.replace(/_/g, " ")}`;
   }
 }
 
 const PLACEABLE = new Set(["job_seeker", "candidate_registration"]);
+const EMPLOYERS = new Set(["employer_brief", "employer_registration"]);
 
 function day(iso: string): string {
   return when(new Date(`${iso}T12:00:00Z`)).split(",")[0];
@@ -76,6 +95,7 @@ export function DetailPanel({
   now,
   placements,
   employers,
+  matches,
 }: {
   detail: SubmissionDetail;
   people: { id: string; name: string }[];
@@ -84,8 +104,14 @@ export function DetailPanel({
   now: Date;
   placements: PlacementRow[];
   employers: { id: string; ref: string; company: string | null; name: string }[];
+  matches: MatchRow[];
 }) {
   const meId = me.id;
+  const records = new Map<string, string>();
+  for (const m of matches) {
+    records.set(m.candidateId, m.candidateName);
+    records.set(m.employerId, m.employerName ?? m.employerContact);
+  }
   const { submission: s, files, notes, events, related } = detail;
   const peopleById = new Map(people.map((p) => [p.id, p.name]));
   const notesById = new Map(notes.map((n) => [n.id, n]));
@@ -261,6 +287,34 @@ export function DetailPanel({
         </Section>
       ) : null}
 
+      {(EMPLOYERS.has(s.type) || PLACEABLE.has(s.type)) && s.status !== "awaiting_payment" && (
+        <Section title={EMPLOYERS.has(s.type) ? `Shortlist${matches.length ? ` (${matches.length})` : ""}` : `Put forward to${matches.length ? ` (${matches.length})` : ""}`}>
+          {matches.length > 0 && (
+            <ul className="mb-3 flex flex-col divide-y divide-line rounded-2xl border border-line">
+              {matches.map((m) => {
+                const employerSide = EMPLOYERS.has(s.type);
+                const otherId = employerSide ? m.candidateId : m.employerId;
+                const otherName = employerSide ? m.candidateName : (m.employerName ?? m.employerContact);
+                const otherRef = employerSide ? m.candidateRef : m.employerRef;
+                return (
+                  <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <Link href={`/admin/submissions?id=${otherId}`} scroll={false} className="min-w-0 flex-1 truncate text-[0.86rem] font-bold underline-offset-2 hover:underline">
+                      {otherName} <span className="font-normal text-ink-3">{otherRef}</span>
+                    </Link>
+                    {m.stage === "hired" && !placements.some((p) => p.submissionId === m.candidateId && p.employerSubmissionId === m.employerId) && (
+                      <HiredNudge candidateId={m.candidateId} />
+                    )}
+                    <MatchStageSelect matchId={m.id} stage={m.stage} />
+                    <RemoveMatch matchId={m.id} label={otherName} />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <MatchPicker recordId={s.id} side={EMPLOYERS.has(s.type) ? "employer" : "candidate"} />
+        </Section>
+      )}
+
       {related.length > 0 && (
         <Section title={`Also from this person (${related.length})`}>
           <ul className="flex flex-col gap-1.5">
@@ -304,7 +358,7 @@ export function DetailPanel({
                   </div>
                 ) : (
                   <p className="text-[0.82rem] text-ink-2">
-                    {describe(event, peopleById)}{" "}
+                    {describe(event, peopleById, records)}{" "}
                     <time className="text-ink-3" title={exact(event.createdAt)}>
                       · {ago(event.createdAt, now)}
                     </time>

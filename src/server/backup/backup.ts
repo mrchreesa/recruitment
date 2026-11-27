@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { del, list, put } from "@vercel/blob";
 import { getTableColumns } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { activity, erasures, files, notes, placements, submissions, users } from "@/server/db/schema";
+import { activity, erasures, files, matches, notes, placements, savedViews, submissions, users } from "@/server/db/schema";
 import { blobConfigured } from "@/server/files/blob";
 
 export const BACKUP_PREFIX = "backups/";
@@ -18,7 +18,7 @@ void search;
  * themselves stay in Blob), history, erasures and team members. Sessions and sign-in tokens are left out.
  */
 export async function snapshot(db: Db, now: Date = new Date()) {
-  const [u, s, f, n, p, a, e] = await Promise.all([
+  const [u, s, f, n, p, a, e, m, v] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, email: users.email, emailVerified: users.emailVerified, role: users.role, disabledAt: users.disabledAt, createdAt: users.createdAt, updatedAt: users.updatedAt })
       .from(users),
@@ -28,12 +28,14 @@ export async function snapshot(db: Db, now: Date = new Date()) {
     db.select().from(placements),
     db.select().from(activity),
     db.select().from(erasures),
+    db.select().from(matches),
+    db.select().from(savedViews),
   ]);
   return {
     format: "jobfather-backup",
     version: 1,
     createdAt: now.toISOString(),
-    tables: { users: u, submissions: s, files: f, notes: n, placements: p, activity: a, erasures: e },
+    tables: { users: u, submissions: s, files: f, notes: n, placements: p, activity: a, erasures: e, matches: m, savedViews: v },
   };
 }
 

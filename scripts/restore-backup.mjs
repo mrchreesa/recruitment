@@ -80,6 +80,11 @@ try {
       .filter((p) => keepIds.has(p.submissionId))
       .map((p) => ({ ...p, employerSubmissionId: keepIds.has(p.employerSubmissionId) ? p.employerSubmissionId : null })),
   );
+  await insert(
+    "matches",
+    (t.matches ?? []).filter((m) => keepIds.has(m.employerSubmissionId) && keepIds.has(m.candidateSubmissionId)),
+  );
+  await insert("saved_views", t.savedViews ?? []);
   await insert("activity", t.activity.filter((a) => !a.submissionId || keepIds.has(a.submissionId)));
   await insert("erasures", t.erasures);
   await client.query("commit");

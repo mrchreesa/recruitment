@@ -12,7 +12,9 @@ import { blobConfigured } from "@/server/files/blob";
 import { sendAlert } from "@/server/notify/alert";
 import { requireAdmin, requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
-import type { CloseReason, UserRole } from "@/lib/admin/constants";
+import type { CloseReason, MatchStage, UserRole } from "@/lib/admin/constants";
+import * as matching from "@/server/admin/matching";
+import * as views from "@/server/admin/saved-views";
 import { sendMail, simpleHtml } from "@/server/notify/mailer";
 
 export type ActionResult<T = unknown> = { ok: true; value?: T } | { ok: false; error: string };
@@ -132,4 +134,40 @@ export async function backupNowAction() {
     if (!blobConfigured()) throw new m.AdminError("Backups need Blob storage — add BLOB_READ_WRITE_TOKEN first.");
     return (await runBackup(db)).pathname;
   });
+}
+
+/* Saved views ------------------------------------------------------ */
+
+export async function saveViewAction(name: string, query: string) {
+  const me = await requireUser();
+  return run((db) => views.saveView(db, me, name, query));
+}
+
+export async function deleteViewAction(id: string) {
+  const me = await requireUser();
+  return run((db) => views.deleteView(db, me, id));
+}
+
+/* Matching --------------------------------------------------------- */
+
+export async function addMatchAction(employerId: string, candidateId: string) {
+  const me = await requireUser();
+  return run((db) => matching.addMatch(db, me, employerId, candidateId));
+}
+
+export async function setMatchStageAction(matchId: string, stage: MatchStage) {
+  const me = await requireUser();
+  return run((db) => matching.setMatchStage(db, me, matchId, stage));
+}
+
+export async function removeMatchAction(matchId: string) {
+  const me = await requireUser();
+  return run((db) => matching.removeMatch(db, me, matchId));
+}
+
+/** Read-only search for the matching picker (no page refresh). */
+export async function searchForMatchAction(kind: "candidates" | "employers", q: string) {
+  await requireUser();
+  if (kind !== "candidates" && kind !== "employers") return [];
+  return matching.searchForMatch(await getDb(), kind, String(q).slice(0, 100));
 }

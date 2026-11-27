@@ -3,13 +3,15 @@ import { Suspense, type ReactNode } from "react";
 import { AdminNav, UserMenu } from "@/components/admin/admin-nav";
 import { LogoMark } from "@/components/logo";
 import { inboxCounts } from "@/server/admin/queries";
+import { listSavedViews } from "@/server/admin/saved-views";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 
 /** Signed-in chrome: sidebar (or top strip on phones) with live counts, and the user menu. */
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const me = await requireUser();
-  const counts = await inboxCounts(await getDb(), me.id);
+  const db = await getDb();
+  const [counts, savedViews] = await Promise.all([inboxCounts(db, me.id), listSavedViews(db, me.id)]);
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
@@ -29,7 +31,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           </div>
         </div>
         <Suspense>
-          <AdminNav counts={counts} isAdmin={me.role === "admin"} />
+          <AdminNav counts={counts} isAdmin={me.role === "admin"} savedViews={savedViews} />
         </Suspense>
         <div className="mt-auto hidden border-t border-line pt-4 md:block">
           <UserMenu name={me.name} email={me.email} />

@@ -11,3 +11,7 @@ export type CloseReason = (typeof CLOSE_REASONS)[number];
  * "awaiting_payment" is only ever left, via Mark as paid.
  */
 export const MANUAL_STATUSES = ["new", "tried_calling", "contacted", "in_progress", "closed", "archived"] as const;
+
+/** Where a candidate is with an employer they've been put forward to (matching). */
+export const MATCH_STAGES = ["suggested", "sent", "interview", "hired", "not_taken"] as const;
+export type MatchStage = (typeof MATCH_STAGES)[number];

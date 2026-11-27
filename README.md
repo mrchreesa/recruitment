@@ -43,6 +43,11 @@ everyone else from **Team**. Locally, sign-in emails are printed to the dev serv
 - **Record**: call/email buttons, status (with close reason, and Undo), assignee, follow-up date,
   the answers, CV preview/download, other submissions from the same person, placements, notes and
   full history. Admins can **erase** a person (and their matching submissions) on request.
+- **Saved views**: any combination of filters can be saved by name ("Save this view") and appears
+  under **My views** in that person's sidebar.
+- **Matching**: on an employer brief or registration, put job seekers forward to a shortlist and
+  move them through Suggested → Sent to employer → Interview → Hired / Not taken (also visible
+  from the candidate's side, as "Put forward to").
 - **Placements**: added from a job seeker's record (marks them Placed); listed, filtered by month
   and employer, and exported from `/admin/placements`.
 - **Calendar**: bookings by week; two at the same time are flagged.

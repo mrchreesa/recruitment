@@ -23,7 +23,7 @@ export function endOfTodayUk(now: Date = new Date()): Date {
   return fromZonedTime(`${formatInTimeZone(now, UK, "yyyy-MM-dd")}T23:59:59.999`, UK);
 }
 
-function searchCondition(q: string): SQL | undefined {
+export function searchCondition(q: string): SQL | undefined {
   const term = q.trim().slice(0, 100);
   if (!term) return undefined;
   const like = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

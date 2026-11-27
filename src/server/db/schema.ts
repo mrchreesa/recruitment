@@ -12,9 +12,10 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { CLOSE_REASONS, type UserRole } from "@/lib/admin/constants";
+import { CLOSE_REASONS, MATCH_STAGES, type UserRole } from "@/lib/admin/constants";
 import { STATUSES, SUBMISSION_TYPES, type SubmissionType } from "@/lib/forms/definitions";
 
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
@@ -24,7 +25,7 @@ const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 /* Better Auth expects, table names are ours)                          */
 /* ------------------------------------------------------------------ */
 
-export { USER_ROLES, CLOSE_REASONS, type UserRole, type CloseReason } from "@/lib/admin/constants";
+export { USER_ROLES, CLOSE_REASONS, MATCH_STAGES, type UserRole, type CloseReason, type MatchStage } from "@/lib/admin/constants";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -107,6 +108,9 @@ export const activityKind = pgEnum("activity_kind", [
   "note_added",
   "placement_added",
   "placement_removed",
+  "match_added",
+  "match_stage_changed",
+  "match_removed",
   "cv_viewed",
   "exported",
   "erased",
@@ -289,3 +293,42 @@ export const stripeEvents = pgTable("stripe_events", {
   type: text("type").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A team member's saved inbox filters, shown in their sidebar. `query` is the inbox query string. */
+export const savedViews = pgTable(
+  "saved_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    query: text("query").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("saved_views_user_idx").on(t.userId)],
+);
+
+export const matchStage = pgEnum("match_stage", MATCH_STAGES);
+
+/** A candidate put forward to an employer's brief or registration, and how far it has got. */
+export const matches = pgTable(
+  "matches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employerSubmissionId: uuid("employer_submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    candidateSubmissionId: uuid("candidate_submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    stage: matchStage("stage").notNull().default("suggested"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("matches_pair_unique").on(t.employerSubmissionId, t.candidateSubmissionId),
+    index("matches_candidate_idx").on(t.candidateSubmissionId),
+  ],
+);

@@ -37,10 +37,32 @@ function NavLink({ href, active, label, count, tone = "zest" }: { href: string; 
   );
 }
 
+/** Query strings compared as sets of filters, ignoring order, the open record and the page. */
+function filterKey(query: string): string {
+  const p = new URLSearchParams(query);
+  const isDefault = (k: string, v: string) =>
+    !v.trim() || k === "id" || k === "page" || (k === "view" && v === "all") || (k === "sort" && v === "newest") || ((k === "due" || k === "cv") && v === "false");
+  return [...p.entries()]
+    .filter(([k, v]) => !isDefault(k, v))
+    .map(([k, v]) => `${k}=${v}`)
+    .sort()
+    .join("&");
+}
+
 /** Sidebar on desktop, a scrolling strip on phones. Highlights the current view from the URL. */
-export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean }) {
+export function AdminNav({
+  counts,
+  isAdmin,
+  savedViews,
+}: {
+  counts: Counts;
+  isAdmin: boolean;
+  savedViews: { id: string; name: string; query: string }[];
+}) {
   const pathname = usePathname();
   const params = useSearchParams();
+  const currentKey = filterKey(params.toString());
+  const onSavedView = savedViews.some((v) => filterKey(v.query) === currentKey);
   const onInbox = pathname.startsWith("/admin/submissions");
   const view = params.get("view") ?? "all";
   const mine = params.get("assignee") === "me" && params.get("due") === "true";
@@ -48,7 +70,7 @@ export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean
   return (
     <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:min-h-0 md:flex-col md:overflow-y-auto">
       <NavLink href="/admin/today" active={pathname.startsWith("/admin/today")} label="Today" />
-      <NavLink href="/admin/submissions" active={onInbox && view === "all" && !mine} label="All submissions" count={counts.totalNew} />
+      <NavLink href="/admin/submissions" active={onInbox && view === "all" && !mine && !onSavedView} label="All submissions" count={counts.totalNew} />
       <NavLink
         href="/admin/submissions?assignee=me&due=true&sort=follow_up"
         active={onInbox && mine}
@@ -61,11 +83,19 @@ export function AdminNav({ counts, isAdmin }: { counts: Counts; isAdmin: boolean
         <NavLink
           key={type}
           href={`/admin/submissions?view=${type}`}
-          active={onInbox && view === type}
+          active={onInbox && view === type && !onSavedView}
           label={label}
           count={counts.newByType[type]}
         />
       ))}
+      {savedViews.length > 0 && (
+        <>
+          <p className={heading}>My views</p>
+          {savedViews.map((v) => (
+            <NavLink key={v.id} href={`/admin/submissions?${v.query}`} active={onInbox && filterKey(v.query) === currentKey} label={`★ ${v.name}`} />
+          ))}
+        </>
+      )}
       <p className={heading}>Work</p>
       <NavLink href="/admin/placements" active={pathname.startsWith("/admin/placements")} label="Placements" />
       <NavLink href="/admin/calendar" active={pathname.startsWith("/admin/calendar")} label="Calendar" />

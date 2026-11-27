@@ -1,5 +1,5 @@
 import type { SubmissionStatus, SubmissionType } from "@/lib/forms/definitions";
-import type { CloseReason } from "@/lib/admin/constants";
+import type { CloseReason, MatchStage } from "@/lib/admin/constants";
 
 export const STATUS_LABEL: Record<SubmissionStatus, string> = {
   awaiting_payment: "Awaiting payment",
@@ -50,3 +50,19 @@ export const NAV_TYPES: { type: SubmissionType; label: string }[] = [
   { type: "candidate_registration", label: "Candidate registrations" },
   { type: "employer_registration", label: "Employer registrations" },
 ];
+
+export const MATCH_STAGE_LABEL: Record<MatchStage, string> = {
+  suggested: "Suggested",
+  sent: "Sent to employer",
+  interview: "Interview",
+  hired: "Hired",
+  not_taken: "Not taken",
+};
+
+export const MATCH_STAGE_STYLE: Record<MatchStage, string> = {
+  suggested: "bg-cream text-ink-2 border-line",
+  sent: "bg-grape-soft text-grape-mid border-grape/30",
+  interview: "bg-butter-soft text-ink border-butter",
+  hired: "bg-zest text-ink border-zest-deep",
+  not_taken: "bg-line text-ink-3 border-line",
+};

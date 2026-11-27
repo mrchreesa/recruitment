@@ -290,6 +290,8 @@ Amber at 80% of the target, red once it's passed. Bookings aren't in "Needs a fi
 
 Each phase is deployable on its own. Neon branching gives every Vercel preview deployment its own database copy.
 
+**Status (2026-11-27):** phases 1–3 are built, plus saved views and option B matching (a shortlist of candidates per employer brief, with stages) from phase 4. `/privacy` is waiting for the client's text. Builder's calls along the way: hand-built components on the site's tokens instead of shadcn/TanStack; backups are a JSON snapshot taken by a Vercel Cron (no `pg_dump` binary on Vercel) with `scripts/restore-backup.mjs`; the Stripe webhook only counts a payment for the registration type its Payment Link sells.
+
 ## 12. Client answers and what's still outstanding
 
 All the questions have been answered (2026-11-27); see §5. Still to come, and none of it blocks building:
