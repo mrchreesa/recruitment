@@ -47,8 +47,9 @@ everyone else from **Team**. Locally, sign-in emails are printed to the dev serv
   and employer, and exported from `/admin/placements`.
 - **Calendar**: bookings by week; two at the same time are flagged.
 - **Registrations** stay "Awaiting payment" until Stripe confirms (webhook at
-  `/api/stripe/webhook`, matched by the ref sent as `client_reference_id`, else the payer's email)
-  or someone clicks "Mark as paid". Either way the team alert is sent then.
+  `/api/stripe/webhook`) or someone clicks "Mark as paid"; either way the team alert is sent then.
+  A payment only counts for the registration type its Payment Link sells (candidate £30 /
+  employer £1,250), matched by the ref sent as `client_reference_id`, else the payer's email.
 - **Team** and **Backups** (admins): add people, change roles, remove access; a full data backup is
   saved every Sunday (last 8 kept, in the private Blob store). Restore with
   `node scripts/restore-backup.mjs <file.json.gz>` into an empty database — it leaves out

@@ -65,9 +65,10 @@ beforeEach(async () => {
 describe("payments", () => {
   it("marks a registration paid once, by ref or by email, and returns the team alert", async () => {
     const a = await seed("candidate_registration", reg("pay@example.com"));
-    expect(await findRegistrationForPayment(db, { ref: a.ref.toLowerCase() })).toBe(a.id);
-    expect(await findRegistrationForPayment(db, { ref: "JS-0001", email: "PAY@example.com" })).toBe(a.id);
-    expect(await findRegistrationForPayment(db, { email: "nobody@example.com" })).toBeNull();
+    expect(await findRegistrationForPayment(db, "candidate_registration", { ref: a.ref.toLowerCase() })).toBe(a.id);
+    expect(await findRegistrationForPayment(db, "candidate_registration", { ref: "JS-0001", email: "PAY@example.com" })).toBe(a.id);
+    expect(await findRegistrationForPayment(db, "employer_registration", { ref: a.ref, email: "pay@example.com" })).toBeNull();
+    expect(await findRegistrationForPayment(db, "candidate_registration", { email: "nobody@example.com" })).toBeNull();
 
     const alert = await markPaid(db, null, a.id, "stripe", now);
     expect(alert).toMatchObject({ ref: a.ref, type: "candidate_registration", name: "Reg Person" });
@@ -79,7 +80,7 @@ describe("payments", () => {
     expect(event).toMatchObject({ actorId: null, data: { from: "awaiting_payment", to: "new", via: "stripe" } });
 
     // Once paid, the email fallback no longer matches it.
-    expect(await findRegistrationForPayment(db, { email: "pay@example.com" })).toBeNull();
+    expect(await findRegistrationForPayment(db, "candidate_registration", { email: "pay@example.com" })).toBeNull();
   });
 
   it("won't change an unpaid registration's status by hand", async () => {

@@ -16,20 +16,29 @@ afterAll(() => close());
 const secret = "whsec_test";
 const now = new Date("2026-11-27T10:00:00Z");
 
-async function registration(email: string) {
+const CANDIDATE_LINK = "plink_candidate";
+const EMPLOYER_LINK = "plink_employer";
+const links = { [CANDIDATE_LINK]: "candidate_registration", [EMPLOYER_LINK]: "employer_registration" } as const;
+
+async function registration(email: string, type: "candidate_registration" | "employer_registration" = "candidate_registration") {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ name: "Reg Person", phone: "07700 900123", email })) fd.append(k, v);
-  const parsed = parseSubmission("candidate_registration", fd, now);
+  const fields: Record<string, string> = { name: "Reg Person", phone: "07700 900123", email, ...(type === "employer_registration" ? { company: "Acme" } : {}) };
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const parsed = parseSubmission(type, fd, now);
   if (!parsed.success) throw new Error("bad seed");
-  return createSubmission(db, { type: "candidate_registration", data: parsed.data, meta: { now } });
+  return createSubmission(db, { type, data: parsed.data, meta: { now } });
 }
 
 function deliver(event: object) {
   const body = JSON.stringify(event);
-  return handleStripeWebhook(db, body, signStripePayload(body, secret, now), secret, now);
+  return handleStripeWebhook(db, body, signStripePayload(body, secret, now), secret, now, links);
 }
 
-const completed = (id: string, object: object) => ({ id, type: "checkout.session.completed", data: { object: { payment_status: "paid", ...object } } });
+const completed = (id: string, object: object) => ({
+  id,
+  type: "checkout.session.completed",
+  data: { object: { payment_status: "paid", payment_link: CANDIDATE_LINK, currency: "gbp", ...object } },
+});
 
 describe("Stripe webhook", () => {
   it("marks the registration named by client_reference_id as paid, once", async () => {
@@ -47,6 +56,22 @@ describe("Stripe webhook", () => {
     expect(await deliver({ id: "evt_3", type: "invoice.paid", data: { object: {} } })).toEqual({ status: 200, result: "ignored" });
     expect(await deliver(completed("evt_4", { customer_details: { email: "B@Example.com" } }))).toMatchObject({ result: "paid", alert: { ref: reg.ref } });
     expect(await deliver(completed("evt_5", { customer_details: { email: "nobody@example.com" } }))).toEqual({ status: 200, result: "unmatched" });
+  });
+
+  it("never lets one product's payment mark another type of registration paid", async () => {
+    const employer = await registration("boss@example.com", "employer_registration");
+    // Paying the cheap candidate link with the employer's ref (or email) must not count.
+    expect(await deliver(completed("evt_7", { client_reference_id: employer.ref }))).toEqual({ status: 200, result: "unmatched" });
+    expect(await deliver(completed("evt_8", { customer_details: { email: "boss@example.com" } }))).toEqual({ status: 200, result: "unmatched" });
+    // Other products (e.g. the quarterly subscription link) and other currencies are left alone.
+    expect(await deliver(completed("evt_9", { payment_link: "plink_other", client_reference_id: employer.ref }))).toEqual({ status: 200, result: "other_product" });
+    expect(await deliver(completed("evt_10", { payment_link: EMPLOYER_LINK, currency: "usd", client_reference_id: employer.ref }))).toEqual({ status: 200, result: "other_product" });
+    let [row] = await db.select().from(submissions).where(eq(submissions.id, employer.id));
+    expect(row.status).toBe("awaiting_payment");
+
+    expect(await deliver(completed("evt_11", { payment_link: EMPLOYER_LINK, client_reference_id: employer.ref }))).toMatchObject({ result: "paid" });
+    [row] = await db.select().from(submissions).where(eq(submissions.id, employer.id));
+    expect(row.status).toBe("new");
   });
 
   it("rejects bad signatures", async () => {

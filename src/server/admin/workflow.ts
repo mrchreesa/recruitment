@@ -10,7 +10,6 @@ import { AdminError, assign, currentStatus, setStatus, touch, type Actor } from 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const REGISTRATIONS: SubmissionType[] = ["candidate_registration", "employer_registration"];
 export const PLACEABLE: SubmissionType[] = ["job_seeker", "candidate_registration"];
 export const EMPLOYER_TYPES: SubmissionType[] = ["employer_brief", "employer_registration"];
 
@@ -62,14 +61,23 @@ export async function markPaid(
   });
 }
 
-/** The registration a Stripe payment belongs to: by our ref (client_reference_id), else the latest unpaid one for that email. */
-export async function findRegistrationForPayment(db: Db, match: { ref?: string | null; email?: string | null }): Promise<string | null> {
+/**
+ * The unpaid-or-paid registration of `type` a Stripe payment belongs to: by our ref
+ * (client_reference_id, which must carry that type's prefix), else the latest unpaid one of that
+ * type for the payer's email. The caller decides `type` from which Payment Link was used.
+ */
+export async function findRegistrationForPayment(
+  db: Db,
+  type: "candidate_registration" | "employer_registration",
+  match: { ref?: string | null; email?: string | null },
+): Promise<string | null> {
+  const prefix = type === "candidate_registration" ? "CR" : "ER";
   const ref = match.ref?.trim().toUpperCase();
-  if (ref && /^(CR|ER)-\d{1,9}$/.test(ref)) {
+  if (ref && new RegExp(`^${prefix}-\\d{1,9}$`).test(ref)) {
     const [row] = await db
       .select({ id: submissions.id })
       .from(submissions)
-      .where(and(eq(submissions.ref, ref), inArray(submissions.type, REGISTRATIONS)));
+      .where(and(eq(submissions.ref, ref), eq(submissions.type, type)));
     if (row) return row.id;
   }
   const email = match.email?.trim().toLowerCase();
@@ -77,7 +85,7 @@ export async function findRegistrationForPayment(db: Db, match: { ref?: string |
     const [row] = await db
       .select({ id: submissions.id })
       .from(submissions)
-      .where(and(eq(submissions.email, email), eq(submissions.status, "awaiting_payment"), inArray(submissions.type, REGISTRATIONS)))
+      .where(and(eq(submissions.email, email), eq(submissions.status, "awaiting_payment"), eq(submissions.type, type)))
       .orderBy(desc(submissions.createdAt))
       .limit(1);
     if (row) return row.id;
