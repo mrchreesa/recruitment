@@ -3,7 +3,6 @@
 import { del } from "@vercel/blob";
 import { refresh } from "next/cache";
 import { after } from "next/server";
-import { siteUrl } from "@/lib/site";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 import * as m from "@/server/admin/mutations";
 import * as w from "@/server/admin/workflow";
@@ -15,7 +14,6 @@ import { getDb } from "@/server/db/client";
 import type { CandidateCheck, CloseReason, MatchStage, UserRole } from "@/lib/admin/constants";
 import * as matching from "@/server/admin/matching";
 import * as views from "@/server/admin/saved-views";
-import { sendMail, simpleHtml } from "@/server/notify/mailer";
 
 export type ActionResult<T = unknown> = { ok: true; value?: T } | { ok: false; error: string };
 
@@ -57,22 +55,14 @@ export async function editNoteAction(noteId: string, body: string) {
   return run((db) => m.editNote(db, me, noteId, body));
 }
 
-export async function inviteUserAction(input: { email: string; name: string; role: UserRole }) {
+export async function inviteUserAction(input: { email: string; name: string; role: UserRole; password: string }) {
   const me = await requireAdmin();
-  return run(async (db) => {
-    await m.inviteUser(db, me, input);
-    const login = new URL("/admin/login", siteUrl).toString();
-    await sendMail({
-      kind: "team invite",
-      to: input.email.trim().toLowerCase(),
-      subject: "You've been added to The JobFather admin",
-      text: `Hi ${input.name.trim()},\n\n${me.name} has added you to The JobFather admin panel. There's no password — sign in with this email address and we'll send you a link:\n\n${login}`,
-      html: simpleHtml(
-        [`Hi ${input.name.trim()},`, `${me.name} has added you to The JobFather admin panel. There's no password — sign in with this email address and we'll send you a link.`],
-        { href: login, label: "Sign in" },
-      ),
-    });
-  });
+  return run((db) => m.inviteUser(db, me, input));
+}
+
+export async function setUserPasswordAction(userId: string, password: string) {
+  const me = await requireAdmin();
+  return run((db) => m.setUserPassword(db, me, userId, password));
 }
 
 export async function setRoleAction(userId: string, role: UserRole) {

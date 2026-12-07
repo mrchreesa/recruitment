@@ -1,9 +1,10 @@
 import "server-only";
+import { hashPassword } from "better-auth/crypto";
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { CLOSE_REASONS, MANUAL_STATUSES, USER_ROLES, type CloseReason, type UserRole } from "@/lib/admin/constants";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 import type { Db } from "@/server/db/client";
-import { activity, notes, sessions, submissions, users } from "@/server/db/schema";
+import { accounts, activity, notes, sessions, submissions, users } from "@/server/db/schema";
 
 /** A refusal the person can act on; its message is shown to them as-is. */
 export class AdminError extends Error {}
@@ -132,11 +133,37 @@ function requireAdminActor(actor: Actor) {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Adds a team member (or restores a removed one). They sign in with their email — there's no password. */
+function checkPassword(password: string): string {
+  if (password.length < 8) throw new AdminError("Password must be at least 8 characters.");
+  if (password.length > 128) throw new AdminError("Password can be up to 128 characters.");
+  return password;
+}
+
+async function upsertCredentialPassword(tx: Pick<Db, "select" | "insert" | "update">, userId: string, hashed: string, now: Date) {
+  const [existing] = await tx
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
+  if (existing) {
+    await tx.update(accounts).set({ password: hashed, updatedAt: now }).where(eq(accounts.id, existing.id));
+  } else {
+    await tx.insert(accounts).values({
+      id: crypto.randomUUID(),
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: hashed,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+/** Adds a team member (or restores a removed one) with an email + password login. */
 export async function inviteUser(
   db: Db,
   actor: Actor,
-  input: { email: string; name: string; role: UserRole },
+  input: { email: string; name: string; role: UserRole; password: string },
   now: Date = new Date(),
 ): Promise<{ id: string; restored: boolean }> {
   requireAdminActor(actor);
@@ -145,6 +172,7 @@ export async function inviteUser(
   if (!EMAIL.test(email)) throw new AdminError("Please enter a valid email address.");
   if (!name) throw new AdminError("Please enter their name.");
   if (!(USER_ROLES as readonly string[]).includes(input.role)) throw new AdminError("Unknown role.");
+  const hashed = await hashPassword(checkPassword(input.password));
 
   return db.transaction(async (tx) => {
     const [existing] = await tx.select().from(users).where(eq(users.email, email));
@@ -156,8 +184,29 @@ export async function inviteUser(
     } else {
       await tx.insert(users).values({ id, email, name, role: input.role, emailVerified: true, createdAt: now, updatedAt: now });
     }
+    await upsertCredentialPassword(tx, id, hashed, now);
     await tx.insert(activity).values({ actorId: actor.id, kind: "user_invited", data: { userId: id, role: input.role }, createdAt: now });
     return { id, restored: Boolean(existing) };
+  });
+}
+
+/** Admin only: sets or resets a team member's password. */
+export async function setUserPassword(
+  db: Db,
+  actor: Actor,
+  userId: string,
+  password: string,
+  now: Date = new Date(),
+): Promise<void> {
+  requireAdminActor(actor);
+  const hashed = await hashPassword(checkPassword(password));
+  await db.transaction(async (tx) => {
+    const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId));
+    if (!user) throw new AdminError("That team member no longer exists.");
+    await upsertCredentialPassword(tx, userId, hashed, now);
+    if (userId !== actor.id) {
+      await tx.delete(sessions).where(eq(sessions.userId, userId));
+    }
   });
 }
 

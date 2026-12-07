@@ -1,13 +1,12 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { hashPassword } from "better-auth/crypto";
 import { nextCookies } from "better-auth/next-js";
-import { emailOTP, magicLink } from "better-auth/plugins";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { siteUrl } from "@/lib/site";
 import { getDb, type Db } from "@/server/db/client";
 import { accounts, authRateLimits, sessions, users, verifications } from "@/server/db/schema";
-import { sendMail, simpleHtml } from "@/server/notify/mailer";
 
 function authSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET;
@@ -18,31 +17,69 @@ function authSecret(): string {
   return "dev-only-better-auth-secret-change-me-0000";
 }
 
-/**
- * First run: if nobody is on the team yet and ADMIN_BOOTSTRAP_EMAIL is set, add that person as an
- * admin so someone can sign in and invite the rest. Does nothing once any user exists.
- */
-export async function ensureBootstrapAdmin(db: Db, email = process.env.ADMIN_BOOTSTRAP_EMAIL): Promise<void> {
-  if (!email) return;
-  const [{ n }] = await db.select({ n: count() }).from(users);
-  if (n > 0) return;
-  const address = email.trim().toLowerCase();
-  await db
-    .insert(users)
-    .values({
-      id: crypto.randomUUID(),
-      email: address,
-      name: process.env.ADMIN_BOOTSTRAP_NAME ?? address.split("@")[0],
-      role: "admin",
-      emailVerified: true,
-    })
-    .onConflictDoNothing();
+function trustedOrigins(): string[] {
+  const origins = new Set<string>([siteUrl.origin]);
+  for (const host of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (host) origins.add(`https://${host}`);
+  }
+  return [...origins];
 }
 
 /**
- * Better Auth only refuses unknown emails when a link or code is *used*. Check before sending
- * too, so the sign-in form can't be used to send our emails to arbitrary addresses.
+ * First run: if nobody is on the team yet and ADMIN_BOOTSTRAP_EMAIL + ADMIN_BOOTSTRAP_PASSWORD
+ * are set, create that admin with a password so someone can sign in and add the rest.
+ * If the bootstrap user already exists without a password (e.g. upgraded from magic-link auth),
+ * attach the bootstrap password so they aren't locked out.
  */
+export async function ensureBootstrapAdmin(
+  db: Db,
+  email = process.env.ADMIN_BOOTSTRAP_EMAIL,
+  password = process.env.ADMIN_BOOTSTRAP_PASSWORD,
+): Promise<void> {
+  if (!email) return;
+  const address = email.trim().toLowerCase();
+  const [{ n }] = await db.select({ n: count() }).from(users);
+
+  let userId: string | undefined;
+  if (n === 0) {
+    userId = crypto.randomUUID();
+    await db
+      .insert(users)
+      .values({
+        id: userId,
+        email: address,
+        name: process.env.ADMIN_BOOTSTRAP_NAME ?? address.split("@")[0],
+        role: "admin",
+        emailVerified: true,
+      })
+      .onConflictDoNothing();
+  } else if (password) {
+    const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, address));
+    userId = existing?.id;
+  }
+
+  if (!userId || !password) return;
+
+  const [cred] = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
+  if (cred) return;
+
+  await db.insert(accounts).values({
+    id: crypto.randomUUID(),
+    accountId: userId,
+    providerId: "credential",
+    userId,
+    password: await hashPassword(password),
+  });
+}
+
+/** Whether this email belongs to a current (non-removed) team member. */
 export async function isActiveTeamMember(db: Db, email: string): Promise<boolean> {
   const [user] = await db
     .select({ disabledAt: users.disabledAt })
@@ -58,11 +95,18 @@ async function createAuth() {
   return betterAuth({
     appName: "The JobFather admin",
     baseURL: siteUrl.origin,
+    trustedOrigins: trustedOrigins(),
     secret: authSecret(),
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { user: users, session: sessions, account: accounts, verification: verifications, rateLimit: authRateLimits },
     }),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+    },
     user: {
       additionalFields: {
         role: { type: "string", input: false, defaultValue: "staff" },
@@ -75,7 +119,7 @@ async function createAuth() {
     databaseHooks: {
       session: {
         create: {
-          // Removed team members can't start a session, whichever sign-in method they try.
+          // Removed team members can't start a session.
           before: async (session) => {
             const [user] = await db
               .select({ disabledAt: users.disabledAt })
@@ -87,42 +131,6 @@ async function createAuth() {
       },
     },
     plugins: [
-      magicLink({
-        disableSignUp: true, // invite-only: only existing team members get links
-        expiresIn: 15 * 60,
-        storeToken: "hashed",
-        sendMagicLink: async ({ email, url }) => {
-          if (!(await isActiveTeamMember(db, email))) return;
-          await sendMail({
-            kind: "sign-in link",
-            to: email,
-            subject: "Your sign-in link — The JobFather admin",
-            text: `Use this link to sign in to The JobFather admin. It works once and expires in 15 minutes.\n\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
-            html: simpleHtml(
-              [
-                "Use the button below to sign in to The JobFather admin. It works once and expires in 15 minutes.",
-                "If you didn't ask for this, you can ignore this email.",
-              ],
-              { href: url, label: "Sign in" },
-            ),
-          });
-        },
-      }),
-      emailOTP({
-        disableSignUp: true,
-        expiresIn: 10 * 60,
-        storeOTP: "hashed",
-        sendVerificationOTP: async ({ email, otp, type }) => {
-          if (type !== "sign-in" || !(await isActiveTeamMember(db, email))) return;
-          await sendMail({
-            kind: "sign-in code",
-            to: email,
-            subject: "Your sign-in code — The JobFather admin",
-            text: `Your sign-in code is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, you can ignore this email.`,
-            html: simpleHtml([`Your sign-in code is ${otp}. It expires in 10 minutes.`, "If you didn't ask for this, you can ignore this email."]),
-          });
-        },
-      }),
       nextCookies(), // must stay last: lets Server Actions set the session cookie
     ],
   });

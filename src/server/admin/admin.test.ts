@@ -1,13 +1,14 @@
+import { verifyPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { inboxParams, type InboxFilters } from "@/lib/admin/search-params";
 import { parseSubmission } from "@/lib/forms/schemas";
 import { ensureBootstrapAdmin, isActiveTeamMember } from "@/server/auth/auth";
 import type { Db } from "@/server/db/client";
-import { activity, files, notes, sessions, submissions, users } from "@/server/db/schema";
+import { accounts, activity, files, notes, sessions, submissions, users } from "@/server/db/schema";
 import { createSubmission } from "@/server/submissions/create";
 import { createTestDb } from "@/test/db";
-import { AdminError, addNote, assign, editNote, inviteUser, setDisabled, setFollowUp, setRole, setStatus } from "./mutations";
+import { AdminError, addNote, assign, editNote, inviteUser, setDisabled, setFollowUp, setRole, setStatus, setUserPassword } from "./mutations";
 import { markPaid } from "./workflow";
 import { endOfTodayUk, getSubmissionDetail, inboxCounts, listSubmissions } from "./queries";
 
@@ -171,16 +172,30 @@ describe("record changes", () => {
 });
 
 describe("team", () => {
-  it("invites, prevents duplicates, and restores removed people", async () => {
-    await expect(inviteUser(db, staff, { email: "x@y.com", name: "X", role: "staff" })).rejects.toThrow("Only admins");
-    const { id } = await inviteUser(db, admin, { email: " New.Person@Example.com ", name: "New Person", role: "staff" });
+  it("invites with a hashed password, prevents duplicates, resets passwords, and restores removed people", async () => {
+    await expect(inviteUser(db, staff, { email: "x@y.com", name: "X", role: "staff", password: "password123" })).rejects.toThrow("Only admins");
+    await expect(inviteUser(db, admin, { email: "x@y.com", name: "X", role: "staff", password: "short" })).rejects.toThrow("at least 8 characters");
+
+    const { id } = await inviteUser(db, admin, { email: " New.Person@Example.com ", name: "New Person", role: "staff", password: "password123" });
     const [u] = await db.select().from(users).where(eq(users.id, id));
     expect(u).toMatchObject({ email: "new.person@example.com", role: "staff", disabledAt: null });
-    await expect(inviteUser(db, admin, { email: "new.person@example.com", name: "N", role: "staff" })).rejects.toThrow("already on the team");
+    const [cred] = await db.select().from(accounts).where(eq(accounts.userId, id));
+    expect(cred.providerId).toBe("credential");
+    expect(await verifyPassword({ hash: cred.password!, password: "password123" })).toBe(true);
+
+    await expect(inviteUser(db, admin, { email: "new.person@example.com", name: "N", role: "staff", password: "password123" })).rejects.toThrow("already on the team");
+
+    await db.insert(sessions).values({ id: "s-reset", token: "t-reset", userId: id, expiresAt: new Date(Date.now() + 3_600_000) });
+    await setUserPassword(db, admin, id, "newsecret99");
+    const [updatedCred] = await db.select().from(accounts).where(eq(accounts.userId, id));
+    expect(await verifyPassword({ hash: updatedCred.password!, password: "newsecret99" })).toBe(true);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, id))).toHaveLength(0);
 
     await setDisabled(db, admin, id, true);
-    const restored = await inviteUser(db, admin, { email: "new.person@example.com", name: "New Person", role: "admin" });
+    const restored = await inviteUser(db, admin, { email: "new.person@example.com", name: "New Person", role: "admin", password: "restored99" });
     expect(restored).toEqual({ id, restored: true });
+    const [restoredCred] = await db.select().from(accounts).where(eq(accounts.userId, id));
+    expect(await verifyPassword({ hash: restoredCred.password!, password: "restored99" })).toBe(true);
   });
 
   it("removing someone signs them out and unassigns their work; the last admin stays", async () => {
@@ -210,12 +225,19 @@ describe("isActiveTeamMember", () => {
 });
 
 describe("ensureBootstrapAdmin", () => {
-  it("creates the first admin only when the team is empty", async () => {
+  it("creates the first admin only when the team is empty, and attaches a password if missing", async () => {
     await db.delete(users);
-    await ensureBootstrapAdmin(db, "Owner@Example.com");
-    await ensureBootstrapAdmin(db, "someone.else@example.com");
+    await ensureBootstrapAdmin(db, "Owner@Example.com", undefined);
+    await ensureBootstrapAdmin(db, "someone.else@example.com", "ignored99");
     const all = await db.select().from(users);
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ email: "owner@example.com", role: "admin" });
+    expect(await db.select().from(accounts)).toHaveLength(0);
+
+    // Adding ADMIN_BOOTSTRAP_PASSWORD later backfills the credential row for the bootstrap admin.
+    await ensureBootstrapAdmin(db, "Owner@Example.com", "bootstrap99");
+    const [cred] = await db.select().from(accounts).where(eq(accounts.userId, all[0].id));
+    expect(cred.providerId).toBe("credential");
+    expect(await verifyPassword({ hash: cred.password!, password: "bootstrap99" })).toBe(true);
   });
 });
