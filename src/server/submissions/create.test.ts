@@ -71,6 +71,7 @@ describe("createSubmission", () => {
 
     const [file] = await db.select().from(files).where(eq(files.submissionId, id));
     expect(file).toMatchObject({ blobPathname: "cv/jordan-x1.pdf", originalName: "Jordan CV.pdf", sizeBytes: 2048 });
+    expect(row.cvReceivedAt?.toISOString()).toBe(now.toISOString());
 
     const events = await db.select().from(activity).where(eq(activity.submissionId, id));
     expect(events.map((e) => e.kind)).toEqual(["created"]);
@@ -111,7 +112,23 @@ describe("createSubmission", () => {
     });
     const reg = await createSubmission(db, {
       type: "candidate_registration",
-      data: parsed("candidate_registration", { name: "Lee", phone: "07984 690625", email: "lee@x.com" }),
+      data: parsed("candidate_registration", {
+        ...jobSeeker,
+        name: "Lee",
+        email: "lee@x.com",
+        rightToWork: "on",
+        noCv: "on",
+      }),
+      meta: { now },
+    });
+    const employerReg = await createSubmission(db, {
+      type: "employer_registration",
+      data: parsed("employer_registration", {
+        company: "Northfield Ltd",
+        name: "Pat",
+        phone: "020 7946 0018",
+        email: "pat@northfield.co.uk",
+      }),
       meta: { now },
     });
 
@@ -120,6 +137,10 @@ describe("createSubmission", () => {
     expect(b.meetingType).toBe("Phone call");
     const [r] = await db.select().from(submissions).where(eq(submissions.id, reg.id));
     expect(r.status).toBe("awaiting_payment");
-    expect(r.consentAt).toBeNull();
+    expect(r.consentAt?.toISOString()).toBe(now.toISOString());
+    expect(r.cvReceivedAt).toBeNull();
+    const [er] = await db.select().from(submissions).where(eq(submissions.id, employerReg.id));
+    expect(er.status).toBe("awaiting_payment");
+    expect(er.consentAt).toBeNull();
   });
 });

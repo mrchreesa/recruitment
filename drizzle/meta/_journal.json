@@ -29,6 +29,13 @@
       "when": 1795797617874,
       "tag": "0003_views_and_matching",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796665419844,
+      "tag": "0004_candidate_checks",
+      "breakpoints": true
     }
   ]
 }

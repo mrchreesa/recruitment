@@ -85,15 +85,38 @@ describe("handleSubmission", () => {
     expect(await db.select().from(files)).toHaveLength(0);
   });
 
-  it("doesn't alert for registrations until they're paid", async () => {
+  it("doesn't alert for registrations until they're paid, and rejects a missing CV blob unless noCv is ticked", async () => {
+    const candidate = {
+      name: "Lee",
+      phone: "07984 690625",
+      email: "lee@x.com",
+      location: "Croydon",
+      workType: "Office & Admin",
+      availability: "Immediately",
+      rightToWork: "on",
+      consent: "on",
+    };
+
+    deps.cvExists = vi.fn(async () => false);
+    const forged = await handleSubmission(
+      deps,
+      "candidate_registration",
+      form({ ...candidate, cvPath: "cv/missing-abc.pdf", cvName: "missing.pdf" }),
+      ctx,
+    );
+    expect(forged.state.status).toBe("invalid");
+    if (forged.state.status === "invalid") expect(forged.state.fieldErrors.cvPath).toMatch(/didn't finish uploading/i);
+
+    deps.cvExists = vi.fn(async () => true);
     const result = await handleSubmission(
       deps,
       "candidate_registration",
-      form({ name: "Lee", phone: "07984 690625", email: "lee@x.com" }),
+      form({ ...candidate, cvPath: "cv/lee-abc.pdf", cvName: "lee.pdf" }),
       ctx,
     );
     expect(result.state).toEqual({ status: "success", ref: "CR-0001" });
     expect(result.alert).toBeUndefined();
+    expect(await db.select().from(files)).toHaveLength(1);
   });
 
   it("reports a generic error if saving fails", async () => {

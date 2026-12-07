@@ -22,7 +22,20 @@ const links = { [CANDIDATE_LINK]: "candidate_registration", [EMPLOYER_LINK]: "em
 
 async function registration(email: string, type: "candidate_registration" | "employer_registration" = "candidate_registration") {
   const fd = new FormData();
-  const fields: Record<string, string> = { name: "Reg Person", phone: "07700 900123", email, ...(type === "employer_registration" ? { company: "Acme" } : {}) };
+  const fields: Record<string, string> =
+    type === "employer_registration"
+      ? { company: "Acme", name: "Reg Person", phone: "07700 900123", email }
+      : {
+          name: "Reg Person",
+          phone: "07700 900123",
+          email,
+          location: "Croydon",
+          workType: "Warehouse & Logistics",
+          availability: "Immediately",
+          noCv: "on",
+          rightToWork: "on",
+          consent: "on",
+        };
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
   const parsed = parseSubmission(type, fd, now);
   if (!parsed.success) throw new Error("bad seed");

@@ -47,6 +47,12 @@ const seeker = (name: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
+const candidateReg = (name: string, extra: Record<string, string> = {}) => ({
+  ...seeker(name, extra),
+  noCv: "on",
+  rightToWork: "on",
+});
+
 beforeEach(async () => {
   await db.delete(activity);
   await db.delete(submissions);
@@ -61,7 +67,7 @@ describe("listSubmissions", () => {
   it("hides archived and unpaid registrations by default, newest first", async () => {
     const a = await seed("job_seeker", seeker("Amara Bello"), new Date("2026-11-25T09:00:00Z"));
     const b = await seed("job_seeker", seeker("Lee Chan"), new Date("2026-11-26T09:00:00Z"));
-    await seed("candidate_registration", { name: "Reg", phone: "07984 690625", email: "reg@example.com" });
+    await seed("candidate_registration", candidateReg("Reg", { email: "reg@example.com" }));
     await setStatus(db, staff, a.id, "archived");
 
     const { rows, total } = await listSubmissions(db, filters(), staff.id, now);
@@ -138,7 +144,7 @@ describe("record changes", () => {
   });
 
   it("refuses statuses that need another step", async () => {
-    const reg = await seed("candidate_registration", { name: "Reg", phone: "07984 690625", email: "reg@example.com" });
+    const reg = await seed("candidate_registration", candidateReg("Reg", { email: "reg@example.com" }));
     await expect(setStatus(db, staff, reg.id, "contacted")).rejects.toThrow("Mark this registration as paid first.");
     await expect(setStatus(db, staff, reg.id, "new")).rejects.toThrow("paid first"); // that's markPaid's job
     await markPaid(db, staff, reg.id, "manual");
@@ -157,7 +163,7 @@ describe("record changes", () => {
   it("finds other submissions from the same person by email or phone", async () => {
     const a = await seed("job_seeker", seeker("Amara Bello"));
     await seed("contact", { name: "Amara", email: "amara.bello@example.com", message: "Hi", consent: "on" });
-    await seed("candidate_registration", { name: "A Bello", phone: "+447984690625", email: "different@example.com" });
+    await seed("candidate_registration", candidateReg("A Bello", { phone: "+447984690625", email: "different@example.com" }));
     const detail = await getSubmissionDetail(db, a.id);
     expect(detail?.related.map((r) => r.type).sort()).toEqual(["candidate_registration", "contact"]);
     expect(await getSubmissionDetail(db, "not-a-uuid")).toBeNull();

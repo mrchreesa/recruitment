@@ -9,10 +9,10 @@ import { ago, exact, fileSize, when } from "./format";
 import { StatusPill } from "./inbox-list";
 import { CLOSE_REASON_LABEL, MATCH_STAGE_LABEL, STATUS_LABEL } from "./labels";
 import { HiredNudge, MatchPicker, MatchStageSelect, RemoveMatch } from "./matching-controls";
-import type { MatchStage } from "@/lib/admin/constants";
+import type { CandidateCheck, CloseReason, MatchStage } from "@/lib/admin/constants";
+import { CHECK_LABEL, candidateReadiness } from "@/lib/admin/readiness";
 import { CvPreview, EditableNote, NoteComposer, RecordControls } from "./record-controls";
-import { EraseDialog, PlacementForm, RemovePlacement } from "./workflow-controls";
-import type { CloseReason } from "@/lib/admin/constants";
+import { CandidateChecklist, EraseDialog, PlacementForm, RemovePlacement } from "./workflow-controls";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 
 const NOTE_EDIT_WINDOW_MS = 15 * 60_000;
@@ -75,6 +75,10 @@ function describe(event: Event, people: Map<string, string>, records: Map<string
       return d.candidateId
         ? `${who} took ${records.get(d.candidateId as string) ?? "a candidate"} off the shortlist`
         : `${who} took them off ${records.get(d.employerId as string) ?? "an employer"}'s shortlist`;
+    case "check_updated": {
+      const label = CHECK_LABEL[d.check as CandidateCheck] ?? String(d.check ?? "check");
+      return `${who} ${d.checked ? "ticked" : "unticked"} "${label}"`;
+    }
     default:
       return `${who}: ${event.kind.replace(/_/g, " ")}`;
   }
@@ -113,6 +117,8 @@ export function DetailPanel({
     records.set(m.employerId, m.employerName ?? m.employerContact);
   }
   const { submission: s, files, notes, events, related } = detail;
+  const isCandidate = PLACEABLE.has(s.type);
+  const readiness = isCandidate ? candidateReadiness(s) : null;
   const peopleById = new Map(people.map((p) => [p.id, p.name]));
   const notesById = new Map(notes.map((n) => [n.id, n]));
   // Postgres jsonb doesn't keep key order, so lay answers out in the form's question order,
@@ -179,6 +185,34 @@ export function DetailPanel({
         />
       </div>
 
+      {isCandidate && readiness && (
+        <Section
+          title="Before putting forward"
+          aside={
+            <span
+              className={cx(
+                "rounded-full border px-2.5 py-0.5 text-[0.7rem] font-bold",
+                readiness.ready
+                  ? "border-zest-deep bg-zest text-ink"
+                  : "border-coral/40 bg-coral-soft text-ink",
+              )}
+            >
+              {readiness.ready ? "All 3 checks complete" : `${readiness.completed} of 3 complete`}
+            </span>
+          }
+        >
+          <CandidateChecklist
+            submissionId={s.id}
+            type={s.type}
+            status={s.status}
+            hasCvFile={files.length > 0}
+            cvReceivedAt={s.cvReceivedAt ? s.cvReceivedAt.toISOString() : null}
+            paidAt={s.paidAt ? s.paidAt.toISOString() : null}
+            rightToWorkAt={s.rightToWorkAt ? s.rightToWorkAt.toISOString() : null}
+          />
+        </Section>
+      )}
+
       {s.type === "booking" && (
         <Section title="Booking">
           <p className="text-[1.05rem] font-bold">{s.scheduledFor ? when(s.scheduledFor) : "No time picked — they asked us to suggest one"}</p>
@@ -205,7 +239,7 @@ export function DetailPanel({
         )}
       </Section>
 
-      {(files.length > 0 || s.type === "job_seeker") && (
+      {(files.length > 0 || isCandidate) && (
         <Section title="CV">
           {files.length === 0 ? (
             <p className="text-[0.86rem] text-ink-3">
@@ -272,22 +306,28 @@ export function DetailPanel({
               })}
             </ul>
           )}
-          {PLACEABLE.has(s.type) && s.status !== "awaiting_payment" && (
-            <PlacementForm
-              submissionId={s.id}
-              defaults={{
-                sector: s.sector,
-                rotation: Array.isArray((s.payload as Record<string, unknown>).rotation)
-                  ? ((s.payload as Record<string, unknown>).rotation as string[]).join(", ")
-                  : null,
-              }}
-              employers={employers}
-            />
+          {isCandidate && s.status !== "awaiting_payment" && (
+            readiness?.ready ? (
+              <PlacementForm
+                submissionId={s.id}
+                defaults={{
+                  sector: s.sector,
+                  rotation: Array.isArray((s.payload as Record<string, unknown>).rotation)
+                    ? ((s.payload as Record<string, unknown>).rotation as string[]).join(", ")
+                    : null,
+                }}
+                employers={employers}
+              />
+            ) : (
+              <p className="text-[0.82rem] leading-relaxed text-ink-3">
+                Tick all 3 checks above ({readiness?.missing.map((k) => CHECK_LABEL[k]).join(", ")}) before recording a placement.
+              </p>
+            )
           )}
         </Section>
       ) : null}
 
-      {(EMPLOYERS.has(s.type) || PLACEABLE.has(s.type)) && s.status !== "awaiting_payment" && (
+      {(EMPLOYERS.has(s.type) || isCandidate) && s.status !== "awaiting_payment" && (
         <Section title={EMPLOYERS.has(s.type) ? `Shortlist${matches.length ? ` (${matches.length})` : ""}` : `Put forward to${matches.length ? ` (${matches.length})` : ""}`}>
           {matches.length > 0 && (
             <ul className="mb-3 flex flex-col divide-y divide-line rounded-2xl border border-line">
@@ -311,7 +351,13 @@ export function DetailPanel({
               })}
             </ul>
           )}
-          <MatchPicker recordId={s.id} side={EMPLOYERS.has(s.type) ? "employer" : "candidate"} />
+          {EMPLOYERS.has(s.type) || readiness?.ready ? (
+            <MatchPicker recordId={s.id} side={EMPLOYERS.has(s.type) ? "employer" : "candidate"} />
+          ) : (
+            <p className="text-[0.82rem] leading-relaxed text-ink-3">
+              Tick all 3 checks above ({readiness?.missing.map((k) => CHECK_LABEL[k]).join(", ")}) before putting this candidate forward for a position.
+            </p>
+          )}
         </Section>
       )}
 

@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, notInArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { MATCH_STAGES, type MatchStage } from "@/lib/admin/constants";
+import { candidateReadiness, missingChecksMessage } from "@/lib/admin/readiness";
 import type { SubmissionType } from "@/lib/forms/definitions";
 import type { Db } from "@/server/db/client";
 import { activity, matches, submissions, users } from "@/server/db/schema";
@@ -19,7 +20,14 @@ export async function addMatch(db: Db, actor: Actor, employerId: string, candida
   if (!UUID.test(employerId) || !UUID.test(candidateId)) throw new AdminError("Unknown submission.");
   return db.transaction(async (tx) => {
     const rows = await tx
-      .select({ id: submissions.id, type: submissions.type, status: submissions.status })
+      .select({
+        id: submissions.id,
+        type: submissions.type,
+        status: submissions.status,
+        paidAt: submissions.paidAt,
+        cvReceivedAt: submissions.cvReceivedAt,
+        rightToWorkAt: submissions.rightToWorkAt,
+      })
       .from(submissions)
       .where(inArray(submissions.id, [employerId, candidateId]));
     const employer = rows.find((r) => r.id === employerId);
@@ -27,6 +35,8 @@ export async function addMatch(db: Db, actor: Actor, employerId: string, candida
     if (!employer || !EMPLOYER_TYPES.includes(employer.type)) throw new AdminError("Candidates can only be put forward to employer briefs or registrations.");
     if (!candidate || !PLACEABLE.includes(candidate.type)) throw new AdminError("Only job seekers and candidate registrations can be put forward.");
     if (candidate.status === "awaiting_payment" || employer.status === "awaiting_payment") throw new AdminError("Mark the registration as paid first.");
+    const readiness = candidateReadiness(candidate);
+    if (!readiness.ready) throw new AdminError(missingChecksMessage(readiness.missing));
 
     const [match] = await tx
       .insert(matches)
@@ -117,7 +127,7 @@ export async function searchForMatch(db: Db, kind: "candidates" | "employers", q
   const search = searchCondition(q);
   if (!search) return [];
   const types: SubmissionType[] = kind === "candidates" ? PLACEABLE : EMPLOYER_TYPES;
-  return db
+  const rows = await db
     .select({
       id: submissions.id,
       ref: submissions.ref,
@@ -126,9 +136,18 @@ export async function searchForMatch(db: Db, kind: "candidates" | "employers", q
       location: submissions.location,
       sector: submissions.sector,
       status: submissions.status,
+      paidAt: submissions.paidAt,
+      cvReceivedAt: submissions.cvReceivedAt,
+      rightToWorkAt: submissions.rightToWorkAt,
     })
     .from(submissions)
     .where(and(inArray(submissions.type, types), notInArray(submissions.status, ["archived", "awaiting_payment"]), search))
     .orderBy(desc(submissions.createdAt))
     .limit(8);
+
+  return rows.map(({ paidAt, cvReceivedAt, rightToWorkAt, ...rest }) => {
+    if (kind !== "candidates") return { ...rest, ready: true, missing: [] as ReturnType<typeof candidateReadiness>["missing"] };
+    const r = candidateReadiness({ status: rest.status, paidAt, cvReceivedAt, rightToWorkAt });
+    return { ...rest, ready: r.ready, missing: r.missing };
+  });
 }

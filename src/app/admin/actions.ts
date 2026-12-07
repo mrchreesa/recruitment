@@ -12,7 +12,7 @@ import { blobConfigured } from "@/server/files/blob";
 import { sendAlert } from "@/server/notify/alert";
 import { requireAdmin, requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
-import type { CloseReason, MatchStage, UserRole } from "@/lib/admin/constants";
+import type { CandidateCheck, CloseReason, MatchStage, UserRole } from "@/lib/admin/constants";
 import * as matching from "@/server/admin/matching";
 import * as views from "@/server/admin/saved-views";
 import { sendMail, simpleHtml } from "@/server/notify/mailer";
@@ -92,6 +92,11 @@ export async function markPaidAction(id: string) {
     const alert = await w.markPaid(db, me, id, "manual");
     if (alert) after(() => sendAlert(alert));
   });
+}
+
+export async function setCandidateCheckAction(id: string, check: CandidateCheck, checked: boolean) {
+  const me = await requireUser();
+  return run((db) => w.setCandidateCheck(db, me, id, check, checked));
 }
 
 export async function addPlacementAction(submissionId: string, input: w.PlacementInput) {

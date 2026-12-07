@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { addPlacementAction, eraseAction, removePlacementAction } from "@/app/admin/actions";
-import type { SubmissionType } from "@/lib/forms/definitions";
+import { addPlacementAction, eraseAction, removePlacementAction, setCandidateCheckAction } from "@/app/admin/actions";
+import type { CandidateCheck } from "@/lib/admin/constants";
+import { CHECK_LABEL } from "@/lib/admin/readiness";
+import type { SubmissionStatus, SubmissionType } from "@/lib/forms/definitions";
 import { cx } from "@/components/ui";
+import { when } from "./format";
 import { TYPE_SHORT } from "./labels";
 
 const input =
@@ -19,6 +22,110 @@ type Employer = { id: string; ref: string; company: string | null; name: string 
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Three-box compliance gate on a candidate record: CV received, £30 fee paid, UK right to work
+ * verified. All three must be ticked before the candidate can be put forward or placed.
+ */
+export function CandidateChecklist({
+  submissionId,
+  type,
+  status,
+  hasCvFile,
+  cvReceivedAt,
+  paidAt,
+  rightToWorkAt,
+}: {
+  submissionId: string;
+  type: SubmissionType;
+  status: SubmissionStatus;
+  hasCvFile: boolean;
+  cvReceivedAt: string | null;
+  paidAt: string | null;
+  rightToWorkAt: string | null;
+}) {
+  const [pending, start] = useTransition();
+
+  const toggle = (check: CandidateCheck, checked: boolean) => {
+    start(async () => {
+      const result = await setCandidateCheckAction(submissionId, check, checked);
+      if (!result.ok) return void toast.error(result.error);
+      toast.success(checked ? `${CHECK_LABEL[check]} — ticked` : `${CHECK_LABEL[check]} — unticked`);
+    });
+  };
+
+  const paidChecked = Boolean(paidAt) && status !== "awaiting_payment";
+  const paidLocked = status === "awaiting_payment" || (type === "candidate_registration" && paidChecked);
+
+  const items: {
+    key: CandidateCheck;
+    label: string;
+    detail: string;
+    checked: boolean;
+    disabled: boolean;
+  }[] = [
+    {
+      key: "cv",
+      label: CHECK_LABEL.cv,
+      detail: cvReceivedAt
+        ? `${hasCvFile ? "Uploaded" : "Checked"} · ${when(new Date(cvReceivedAt))}`
+        : hasCvFile
+          ? "CV file attached — tick to confirm"
+          : "No CV uploaded yet — tick once received or built",
+      checked: Boolean(cvReceivedAt),
+      disabled: pending,
+    },
+    {
+      key: "paid",
+      label: CHECK_LABEL.paid,
+      detail:
+        status === "awaiting_payment"
+          ? "Awaiting payment — confirmed automatically by Stripe, or use Mark as paid above"
+          : paidAt
+            ? `Confirmed · ${when(new Date(paidAt))}`
+            : "Tick once the £30 registration fee has been received",
+      checked: paidChecked,
+      disabled: pending || paidLocked,
+    },
+    {
+      key: "right_to_work",
+      label: CHECK_LABEL.right_to_work,
+      detail: rightToWorkAt
+        ? `Verified · ${when(new Date(rightToWorkAt))}`
+        : "Check passport, share code, or valid certificate before putting them forward",
+      checked: Boolean(rightToWorkAt),
+      disabled: pending,
+    },
+  ];
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((item) => (
+        <li key={item.key}>
+          <label
+            className={cx(
+              "flex items-start gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors",
+              item.checked ? "border-zest-deep/40 bg-zest-soft/50" : "border-line bg-white",
+              item.disabled ? "cursor-default" : "cursor-pointer hover:border-ink/40",
+            )}
+          >
+            <input
+              type="checkbox"
+              checked={item.checked}
+              disabled={item.disabled}
+              onChange={(e) => toggle(item.key, e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-ink disabled:cursor-default"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.86rem] font-bold text-ink">{item.label}</span>
+              <span className="block text-[0.74rem] leading-snug text-ink-3">{item.detail}</span>
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** "Add placement": records who they're working for and from when, then marks them Placed. */

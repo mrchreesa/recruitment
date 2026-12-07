@@ -111,6 +111,7 @@ export const activityKind = pgEnum("activity_kind", [
   "match_added",
   "match_stage_changed",
   "match_removed",
+  "check_updated",
   "cv_viewed",
   "exported",
   "erased",
@@ -153,6 +154,10 @@ export const submissions = pgTable(
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
     /** Registrations: when the payment was confirmed (by Stripe or by hand). Starts the response clock. */
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** Candidates: when a CV was received (auto-set on upload, or ticked by hand once built/received). */
+    cvReceivedAt: timestamp("cv_received_at", { withTimezone: true }),
+    /** Candidates: when UK right to work (passport / share code / certificate) was verified by staff. */
+    rightToWorkAt: timestamp("right_to_work_at", { withTimezone: true }),
 
     name: text("name").notNull(),
     email: text("email").notNull(),

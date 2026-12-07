@@ -283,7 +283,7 @@ export function FileDrop({
       console.error("[cv] upload failed", error);
       setState({
         kind: "error",
-        message: "Your CV didn't upload. Please try again — or send the form without it and we'll ask for it later.",
+        message: "Your CV didn't upload. Please try again — or tick 'I don't have a CV yet' below and we'll help you build one.",
       });
     } finally {
       setBusy(false);
@@ -475,7 +475,12 @@ export function SubmitProblem({ state, type }: { state: SubmitState; type: Submi
   let body: ReactNode;
   switch (state.status) {
     case "invalid": {
-      const labels: Record<string, string> = { ...FIELD_LABELS[type], consent: "Consent", cvPath: "Your CV" };
+      const labels: Record<string, string> = {
+        ...FIELD_LABELS[type],
+        consent: "Consent",
+        rightToWork: "Right to work in the UK",
+        cvPath: "Your CV",
+      };
       title = "Please check a couple of things.";
       body = (
         <ul className="mt-1 list-disc pl-5">
@@ -523,6 +528,11 @@ type FormShellProps = {
   footnote?: ReactNode;
   /** Primary action on the success screen; falls back to "Back to home". */
   next?: { href: string; label: string };
+  /**
+   * When provided (even as ""), this form hands off to a Stripe Payment Link after saving instead
+   * of showing a local success screen. An empty string displays the call-us fallback.
+   */
+  paymentUrl?: string;
   accent?: "zest" | "grape" | "coral";
   id?: string;
 };
@@ -543,14 +553,23 @@ function FormShellRound({
   accent = "zest",
   id,
   next,
+  paymentUrl,
   onSendAnother,
 }: FormShellProps & { onSendAnother: () => void }) {
   const action = useMemo(() => submitForm.bind(null, type), [type]);
-  const [state, formAction, pending] = useActionState(action, IDLE);
+  const [actionState, formAction, actionPending] = useActionState(action, IDLE);
+  const [payState, setPayState] = useState<SubmitState>(IDLE);
+  const [payPending, startPayTransition] = useTransition();
+  const [unavailable, setUnavailable] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
   const turnstileRef = useRef<TurnstileInstance | null>(null);
   const problemRef = useRef<HTMLDivElement>(null);
+
+  const isPaymentFlow = paymentUrl !== undefined;
+  const state = isPaymentFlow ? payState : actionState;
+  const pending = isPaymentFlow ? payPending || redirecting : actionPending;
 
   // Turnstile tokens are single-use: get a fresh one after any failed attempt, and bring the message into view.
   useEffect(() => {
@@ -564,11 +583,32 @@ function FormShellRound({
     // Submitting by hand (not via `action=`) stops React clearing the fields, so a failed send keeps everything typed.
     e.preventDefault();
     if (uploading || pending) return;
+    if (isPaymentFlow) {
+      if (!paymentUrl) {
+        setUnavailable(true);
+        return;
+      }
+      const data = new FormData(e.currentTarget);
+      startPayTransition(async () => {
+        const result = await submitForm(type, IDLE, data);
+        if (result.status !== "success") {
+          setPayState(result);
+          return;
+        }
+        setRedirecting(true);
+        const email = data.get("email");
+        const url = new URL(paymentUrl);
+        if (typeof email === "string" && email) url.searchParams.set("prefilled_email", email);
+        if (result.ref) url.searchParams.set("client_reference_id", result.ref);
+        window.location.assign(url.toString());
+      });
+      return;
+    }
     const data = new FormData(e.currentTarget);
     startTransition(() => formAction(data));
   };
 
-  if (state.status === "success") {
+  if (!isPaymentFlow && state.status === "success") {
     return (
       <div
         id={id}
@@ -618,28 +658,40 @@ function FormShellRound({
       </div>
 
       <div className="mt-8 flex flex-col gap-4 border-t border-line pt-7 sm:flex-row sm:items-center sm:justify-between">
-        {footnote ? (
-          <p className="max-w-sm text-[0.78rem] leading-relaxed text-ink-3">{footnote}</p>
+        {unavailable ? (
+          <p role="status" className="w-full rounded-2xl border-2 border-ink bg-butter-soft px-5 py-4 text-[0.9rem] leading-relaxed text-ink">
+            <span className="font-bold">Online payment is being set up.</span> Please call us on{" "}
+            <a href={contact.phoneHref} className="font-bold text-grape underline underline-offset-2">
+              {contact.phone}
+            </a>{" "}
+            to complete your registration.
+          </p>
         ) : (
-          <span />
+          <>
+            {footnote ? (
+              <p className="max-w-sm text-[0.78rem] leading-relaxed text-ink-3">{footnote}</p>
+            ) : (
+              <span />
+            )}
+            <Button
+              type="submit"
+              variant={accent}
+              size="lg"
+              disabled={busy}
+              arrow={!busy}
+              className={cx("shrink-0", busy && "opacity-80")}
+            >
+              {busy ? (
+                <span className="flex items-center gap-2.5">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink/25 border-t-ink" />
+                  {uploading ? "Uploading CV…" : redirecting ? "Redirecting to payment…" : "One moment…"}
+                </span>
+              ) : (
+                submitLabel
+              )}
+            </Button>
+          </>
         )}
-        <Button
-          type="submit"
-          variant={accent}
-          size="lg"
-          disabled={busy}
-          arrow={!busy}
-          className={cx("shrink-0", busy && "opacity-80")}
-        >
-          {busy ? (
-            <span className="flex items-center gap-2.5">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink/25 border-t-ink" />
-              {uploading ? "Uploading CV…" : "Sending…"}
-            </span>
-          ) : (
-            submitLabel
-          )}
-        </Button>
       </div>
     </form>
   );

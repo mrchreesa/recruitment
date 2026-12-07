@@ -9,7 +9,7 @@ import { snapshot } from "@/server/backup/backup";
 import { sessions } from "@/server/db/schema";
 import { addNote, setFollowUp, setStatus } from "./mutations";
 import { calendarWeek, clashes, exportRows, listPlacements, mondayOf, placementsFor, todayData } from "./views";
-import { addPlacement, bulkAssign, bulkSetStatus, erasePeople, findRegistrationForPayment, markPaid, removePlacement } from "./workflow";
+import { addPlacement, bulkAssign, bulkSetStatus, erasePeople, findRegistrationForPayment, markPaid, removePlacement, setCandidateCheck } from "./workflow";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -49,7 +49,25 @@ const employer = (company: string) => ({
   urgency: "Within 2 weeks",
   consent: "on",
 });
-const reg = (email: string) => ({ name: "Reg Person", phone: "07700 900123", email });
+const reg = (email: string, extra: Record<string, string> = {}) => ({
+  name: "Reg Person",
+  phone: "07700 900123",
+  email,
+  location: "Croydon",
+  workType: "Warehouse & Logistics",
+  availability: "Immediately",
+  noCv: "on",
+  rightToWork: "on",
+  consent: "on",
+  ...extra,
+});
+const employerReg = (email: string) => ({ company: "Acme", name: "Reg Person", phone: "07700 900123", email });
+
+async function clearCandidate(id: string) {
+  await setCandidateCheck(db, staff, id, "cv", true, now);
+  await setCandidateCheck(db, staff, id, "paid", true, now);
+  await setCandidateCheck(db, staff, id, "right_to_work", true, now);
+}
 
 beforeEach(async () => {
   await db.delete(activity);
@@ -84,14 +102,46 @@ describe("payments", () => {
   });
 
   it("won't change an unpaid registration's status by hand", async () => {
-    const a = await seed("employer_registration", { ...reg("e@example.com"), company: "Acme" });
+    const a = await seed("employer_registration", employerReg("e@example.com"));
     await expect(setStatus(db, staff, a.id, "new")).rejects.toThrow("Mark this registration as paid first.");
+  });
+});
+
+describe("compliance checks", () => {
+  it("tracks CV, payment and right to work, logs changes, and blocks placements until all 3 are ticked", async () => {
+    const cr = await seed("candidate_registration", reg("vet@example.com"));
+    const eb = await seed("employer_brief", employer("Acme"));
+
+    await expect(setCandidateCheck(db, staff, eb.id, "cv", true, now)).rejects.toThrow("only apply to candidates");
+    await expect(setCandidateCheck(db, staff, cr.id, "paid", true, now)).rejects.toThrow("Mark as paid");
+
+    await markPaid(db, staff, cr.id, "manual", now);
+    await expect(setCandidateCheck(db, staff, cr.id, "paid", false, now)).rejects.toThrow("can't be unticked");
+    await expect(addPlacement(db, staff, cr.id, { employerName: "Acme", startDate: "2026-12-01" }, now)).rejects.toThrow(
+      /CV received.*Right to work/i,
+    );
+
+    await setCandidateCheck(db, staff, cr.id, "cv", true, now);
+    await expect(addPlacement(db, staff, cr.id, { employerName: "Acme", startDate: "2026-12-01" }, now)).rejects.toThrow(
+      /Right to work/i,
+    );
+
+    await setCandidateCheck(db, staff, cr.id, "right_to_work", true, now);
+    const placementId = await addPlacement(db, staff, cr.id, { employerName: "Acme", startDate: "2026-12-01" }, now);
+    expect(placementId).toBeTruthy();
+
+    const checkEvents = await db.select().from(activity).where(eq(activity.kind, "check_updated"));
+    expect(checkEvents.map((e) => e.data)).toEqual([
+      { check: "cv", checked: true },
+      { check: "right_to_work", checked: true },
+    ]);
   });
 });
 
 describe("placements", () => {
   it("records a placement, marks the person Placed, and reverts when the last one is removed", async () => {
     const js = await seed("job_seeker", seeker("Amara Bello"));
+    await clearCandidate(js.id);
     const eb = await seed("employer_brief", employer("Acme"));
     const id = await addPlacement(db, staff, js.id, { employerName: " Acme Ltd ", employerSubmissionId: eb.id, startDate: "2026-12-01", rotation: "3 days" }, now);
 
@@ -111,10 +161,11 @@ describe("placements", () => {
     expect(await db.select().from(placements)).toHaveLength(0);
   });
 
-  it("only places job seekers and paid candidate registrations, with valid dates", async () => {
+  it("only places cleared candidates, with valid dates", async () => {
     const eb = await seed("employer_brief", employer("Acme"));
     const cr = await seed("candidate_registration", reg("c@example.com"));
     const js = await seed("job_seeker", seeker("Lee Chan"));
+    await clearCandidate(js.id);
     await expect(addPlacement(db, staff, eb.id, { employerName: "X", startDate: "2026-12-01" })).rejects.toThrow("only be added to job seekers");
     await expect(addPlacement(db, staff, cr.id, { employerName: "X", startDate: "2026-12-01" })).rejects.toThrow("paid first");
     await expect(addPlacement(db, staff, js.id, { employerName: "", startDate: "2026-12-01" })).rejects.toThrow("employer's name");
@@ -143,6 +194,8 @@ describe("erasure", () => {
     const ct = await seed("contact", { name: "Amara", email: "amara.bello@example.com", message: "Hi", consent: "on" });
     const other = await seed("job_seeker", seeker("Lee Chan"));
     const eb = await seed("employer_brief", employer("Acme"));
+    await clearCandidate(js.id);
+    await clearCandidate(other.id);
     await db.insert(files).values({ submissionId: js.id, blobPathname: "cv/amara.pdf", originalName: "amara.pdf" });
     await addNote(db, staff, js.id, "Called her", now);
     await addPlacement(db, staff, js.id, { employerName: "Acme", startDate: "2026-12-01" }, now);

@@ -46,6 +46,9 @@ const optChoice = (options: readonly string[]) =>
   optText(200).refine((v) => !v || options.includes(v), CHOOSE);
 
 const consent = z.literal("on", { error: "Please tick this box to continue." }).transform(() => true);
+const rightToWork = z
+  .literal("on", { error: "Please confirm you have the right to work in the UK." })
+  .transform(() => true);
 const flag = z
   .literal("on")
   .optional()
@@ -119,6 +122,16 @@ const rawSchemas = {
     name: text(120),
     phone,
     email,
+    location: choice(locations),
+    workType: choice(workTypes),
+    availability: choice(availabilityOptions),
+    experience: optText(2000),
+    rotation: z.array(choice(rotationOptions)).max(rotationOptions.length).default([]),
+    noCv: flag,
+    message: optText(5000),
+    rightToWork,
+    consent,
+    ...cvFields,
   }),
   employer_registration: z.object({
     company: text(160),
@@ -185,6 +198,9 @@ export function parseSubmission(type: SubmissionType, formData: FormData, now: D
     if (dayProblem) fieldErrors.day = dayProblem;
     else if (slot && !slotsForDay(day).includes(slot)) fieldErrors.slot = "That time isn't available on this day.";
     else scheduledFor = slot ? toScheduledFor(day, slot) : null;
+  }
+  if (type === "candidate_registration" && !raw.cvPath && raw.noCv !== true) {
+    fieldErrors.cvPath = "Please upload your CV, or tick that you don't have one yet.";
   }
   if (Object.keys(fieldErrors).length) return { success: false, fieldErrors };
 

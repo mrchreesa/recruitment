@@ -48,7 +48,7 @@ export default function RegisterPage() {
         <Container>
           <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
             <Reveal className="h-full">
-              <CandidateRegistration paymentUrl={payments.candidateRegistration} />
+              <CandidateRegistration />
             </Reveal>
             <Reveal delay={90} className="h-full">
               <EmployerRegistration paymentUrl={payments.employerRegistration} />

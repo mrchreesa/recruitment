@@ -2,36 +2,43 @@
 
 import {
   Check,
+  ChipGroup,
   Field,
   FileDrop,
   FormSection,
   FormShell,
   SelectField,
   TextareaField,
-  ChipGroup,
 } from "./form-kit";
 import {
   availabilityOptions,
   contact,
   locations,
+  payments,
   rotationOptions,
   workTypes,
 } from "@/lib/content";
 
-export function JobSeekerForm({ id = "apply" }: { id?: string }) {
+export function JobSeekerForm({
+  id = "apply",
+  paymentUrl = payments.candidateRegistration,
+}: {
+  id?: string;
+  paymentUrl?: string;
+}) {
   return (
     <FormShell
-      type="job_seeker"
+      type="candidate_registration"
       id={id}
-      submitLabel="Send my details"
+      paymentUrl={paymentUrl}
+      submitLabel="Continue to payment — £30"
       accent="zest"
       successTitle="Nice one — that's in."
-      successBody={`A consultant will call you back within 24 hours (Mon–Sat). Save our number, ${contact.phone}, so you don't miss us. In the meantime, you can complete your £30 Registration Pack.`}
-      next={{ href: "/register#candidate", label: "Pay your Registration Pack" }}
+      successBody={`A consultant will call you back within 24 hours (Mon–Sat). Save our number, ${contact.phone}, so you don't miss us.`}
       footnote={
         <>
-          We&rsquo;ll only ever use your details to find you work. No further fees, no spam, and you
-          can ask us to delete anything at any time.
+          You&rsquo;ll continue to our secure Stripe payment page to complete your £30 Registration
+          Pack. No further fees at any time.
         </>
       }
     >
@@ -89,7 +96,7 @@ export function JobSeekerForm({ id = "apply" }: { id?: string }) {
         />
       </FormSection>
 
-      <FormSection step="4" title="Anything else?">
+      <FormSection step="4" title="Registration & right to work">
         <TextareaField
           label="Tell us anything useful"
           name="message"
@@ -97,6 +104,41 @@ export function JobSeekerForm({ id = "apply" }: { id?: string }) {
           placeholder="Travel limits, physical restrictions, days or times you definitely can't work, or what you'd love to get into."
           hint="Optional"
         />
+
+        <div className="rounded-3xl border-2 border-ink bg-cream/60 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[0.92rem] font-extrabold text-ink">
+                Volunteer Parachute Candidate Registration
+              </p>
+              <p className="mt-1 text-[0.82rem] leading-relaxed text-ink-2">
+                Confirms your particulars meet regulations and registers your profile. After your
+                Registration Pack there are no further fees at any time. If we later find you
+                don&rsquo;t have the right to work in the UK, we will refund your £30.
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <span className="block font-display text-[1.6rem] leading-none font-extrabold">£30</span>
+              <span className="mt-1 block text-[0.7rem] font-bold uppercase tracking-wider text-ink-3">
+                One-off
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Check
+          name="rightToWork"
+          required
+          label={
+            <>
+              I confirm I have the{" "}
+              <span className="font-semibold text-ink">legal right to work in the UK</span> (e.g. a
+              UK/Irish passport, share code, or valid certificate) and understand I will need to
+              provide proof before being put forward for a position.
+            </>
+          }
+        />
+
         <Check
           name="consent"
           required

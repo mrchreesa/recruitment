@@ -37,17 +37,16 @@ export const TYPE_SHORT: Record<SubmissionType, string> = {
   employer_brief: "Employer",
   booking: "Booking",
   contact: "Contact",
-  candidate_registration: "Candidate reg.",
+  candidate_registration: "Candidate",
   employer_registration: "Employer reg.",
 };
 
 /** Sidebar order and wording. */
 export const NAV_TYPES: { type: SubmissionType; label: string }[] = [
-  { type: "job_seeker", label: "Job seekers" },
+  { type: "candidate_registration", label: "Candidates" },
   { type: "employer_brief", label: "Employers" },
   { type: "booking", label: "Bookings" },
   { type: "contact", label: "Contact" },
-  { type: "candidate_registration", label: "Candidate registrations" },
   { type: "employer_registration", label: "Employer registrations" },
 ];
 

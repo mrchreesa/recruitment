@@ -185,10 +185,10 @@ function JobSeekers() {
             </ul>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Button href="/upload-cv" variant="grape" size="lg">
-                Upload your CV
+                Upload CV &amp; register — £30
               </Button>
-              <Button href="/register#candidate" variant="outline" size="lg" arrow={false}>
-                Registration pack
+              <Button href="/job-seekers" variant="outline" size="lg" arrow={false}>
+                For job seekers
               </Button>
             </div>
           </div>

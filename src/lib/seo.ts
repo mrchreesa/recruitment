@@ -104,7 +104,7 @@ export function organizationJsonLd() {
               name: "Volunteer Parachute Candidate Registration",
               description:
                 "One-off Registration Pack to confirm a candidate's particulars meet regulations and register their profile. No further fees.",
-              url: url("/register#candidate"),
+              url: url("/upload-cv"),
               ...gbp(30),
             },
             {

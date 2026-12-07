@@ -126,28 +126,73 @@ function RegistrationCard({
   );
 }
 
-export function CandidateRegistration({ paymentUrl }: { paymentUrl: string }) {
+export function CandidateRegistration() {
   return (
-    <RegistrationCard
-      type="candidate_registration"
+    <div
       id="candidate"
-      eyebrow="Your name"
-      title="Registering as a Volunteer Parachute Candidate"
-      surface="bg-zest"
-      paymentUrl={paymentUrl}
-      payLabel="Continue to payment — £30"
-      fees={[{ label: "Volunteer Parachute Candidate Registration", price: "£30", per: "One-off" }]}
-      notes={
+      className="flex h-full scroll-mt-28 flex-col overflow-hidden rounded-5xl border-2 border-ink bg-white shadow-block-lg"
+    >
+      <div className="border-b-2 border-ink bg-zest p-7 sm:p-9">
+        <Eyebrow>Job seekers</Eyebrow>
+        <h2 className="mt-4 text-[1.8rem] leading-[1.05] font-extrabold sm:text-[2.2rem]">
+          Registering as a Volunteer Parachute Candidate
+        </h2>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-5 p-7 sm:p-9">
+        <p className="text-[0.96rem] leading-relaxed text-ink-2">
+          Candidate registration and CV upload happen together in one short form — fill in your
+          details, attach your CV (or tick that you need help building one) and complete your £30
+          Registration Pack in one go.
+        </p>
+
+        <ul className="flex flex-col gap-2.5 text-[0.9rem] leading-relaxed text-ink-2">
+          {[
+            "Your profile, availability and CV sent together",
+            "Right-to-work check (passport, share code or certificate) before we put you forward",
+            "£30 refunded if we later find you don't have the right to work in the UK",
+            "No further fees at any time — £100 weekly expenses paid by the employer",
+          ].map((item) => (
+            <li key={item} className="flex items-start gap-2.5">
+              <span className="mt-[4px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2 border-ink bg-zest">
+                <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="none" stroke="#14121A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 8.5l3.5 3.5L13 4.5" />
+                </svg>
+              </span>
+              {item}
+            </li>
+          ))}
+        </ul>
+
+        <dl className="mt-2 flex flex-col divide-y-2 divide-line rounded-3xl border-2 border-ink">
+          <div className="flex items-start justify-between gap-4 px-5 py-4">
+            <dt className="text-[0.9rem] leading-snug font-semibold text-ink-2">
+              Volunteer Parachute Candidate Registration
+            </dt>
+            <dd className="shrink-0 text-right">
+              <span className="block font-display text-[1.5rem] leading-none font-extrabold">£30</span>
+              <span className="mt-1 block text-[0.72rem] font-bold uppercase tracking-wider text-ink-3">
+                One-off
+              </span>
+            </dd>
+          </div>
+        </dl>
+
         <p className="text-[0.86rem] leading-relaxed text-ink-2">
           Confirms your particulars meet regulations and registers your profile. After your
           Registration Pack there are no further fees at any time.
         </p>
-      }
-    >
-      <Field label="Your name" name="name" required autoComplete="name" placeholder="Jordan Okafor" />
-      <Field label="Your contact telephone number" name="phone" type="tel" required autoComplete="tel" placeholder="07700 900123" />
-      <Field label="Your email" name="email" type="email" required autoComplete="email" placeholder="you@email.com" />
-    </RegistrationCard>
+
+        <div className="mt-auto pt-3">
+          <Button href="/upload-cv" variant="zest" size="lg" full>
+            Upload CV &amp; register — £30
+          </Button>
+          <p className="mt-3 text-center text-[0.76rem] text-ink-3">
+            Takes two minutes, then continues to our secure payment page.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
-import { MANUAL_STATUSES, type CloseReason } from "@/lib/admin/constants";
+import { CANDIDATE_CHECKS, MANUAL_STATUSES, type CandidateCheck, type CloseReason } from "@/lib/admin/constants";
+import { candidateReadiness, missingChecksMessage } from "@/lib/admin/readiness";
 import type { SubmissionStatus, SubmissionType } from "@/lib/forms/definitions";
 import type { Db } from "@/server/db/client";
 import { activity, erasures, files, placements, submissions } from "@/server/db/schema";
@@ -94,6 +95,69 @@ export async function findRegistrationForPayment(
 }
 
 /* ------------------------------------------------------------------ */
+/* Candidate compliance checks                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ticks or unticks one of the three pre-submission checks on a candidate (CV received, £30 fee
+ * paid, UK right to work verified). All three must be ticked before putting them forward or placing.
+ */
+export async function setCandidateCheck(
+  db: Db,
+  actor: Actor,
+  id: string,
+  check: CandidateCheck,
+  checked: boolean,
+  now: Date = new Date(),
+): Promise<void> {
+  if (!UUID.test(id)) throw new AdminError("That submission no longer exists.");
+  if (!(CANDIDATE_CHECKS as readonly string[]).includes(check)) throw new AdminError("Unknown check.");
+
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        type: submissions.type,
+        status: submissions.status,
+        paidAt: submissions.paidAt,
+        cvReceivedAt: submissions.cvReceivedAt,
+        rightToWorkAt: submissions.rightToWorkAt,
+      })
+      .from(submissions)
+      .where(eq(submissions.id, id))
+      .for("update");
+    if (!row) throw new AdminError("That submission no longer exists.");
+    if (!PLACEABLE.includes(row.type)) throw new AdminError("Compliance checks only apply to candidates.");
+    if (check === "paid") {
+      if (row.status === "awaiting_payment") throw new AdminError("Use Mark as paid to confirm payment first.");
+      if (row.type === "candidate_registration" && !checked) {
+        throw new AdminError("Confirmed registration payments can't be unticked.");
+      }
+    }
+
+    const current =
+      check === "cv" ? row.cvReceivedAt : check === "paid" ? row.paidAt : row.rightToWorkAt;
+    if (Boolean(current) === checked) return;
+
+    const patch =
+      check === "cv"
+        ? { cvReceivedAt: checked ? now : null }
+        : check === "paid"
+          ? { paidAt: checked ? now : null }
+          : { rightToWorkAt: checked ? now : null };
+
+    await tx.update(submissions).set(patch).where(eq(submissions.id, id));
+    await tx.insert(activity).values({
+      submissionId: id,
+      actorId: actor.id,
+      kind: "check_updated",
+      data: { check, checked },
+      createdAt: now,
+    });
+    await touch(tx, id, now);
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Placements                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -133,12 +197,20 @@ export async function addPlacement(db: Db, actor: Actor, submissionId: string, i
 
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ type: submissions.type, status: submissions.status })
+      .select({
+        type: submissions.type,
+        status: submissions.status,
+        paidAt: submissions.paidAt,
+        cvReceivedAt: submissions.cvReceivedAt,
+        rightToWorkAt: submissions.rightToWorkAt,
+      })
       .from(submissions)
       .where(eq(submissions.id, submissionId));
     if (!row) throw new AdminError("That submission no longer exists.");
     if (!PLACEABLE.includes(row.type)) throw new AdminError("Placements can only be added to job seekers and candidate registrations.");
     if (row.status === "awaiting_payment") throw new AdminError("Mark this registration as paid first.");
+    const readiness = candidateReadiness(row);
+    if (!readiness.ready) throw new AdminError(missingChecksMessage(readiness.missing));
 
     let employerSubmissionId: string | null = null;
     if (input.employerSubmissionId) {

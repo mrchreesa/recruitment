@@ -98,4 +98,32 @@ describe("parseSubmission", () => {
     );
     expect(reg.success).toBe(true);
   });
+
+  it("validates combined candidate registration: requires right to work, consent, and either a CV or noCv", () => {
+    const base = { ...jobSeeker, rightToWork: "on" };
+
+    const missingCv = parseSubmission("candidate_registration", fd(base), now);
+    expect(missingCv.success).toBe(false);
+    if (!missingCv.success) expect(missingCv.fieldErrors.cvPath).toMatch(/upload your CV/i);
+
+    const missingRtw = parseSubmission("candidate_registration", fd({ ...jobSeeker, noCv: "on" }), now);
+    expect(missingRtw.success).toBe(false);
+    if (!missingRtw.success) expect(missingRtw.fieldErrors.rightToWork).toMatch(/right to work/i);
+
+    const withNoCv = parseSubmission("candidate_registration", fd({ ...base, noCv: "on" }), now);
+    expect(withNoCv.success).toBe(true);
+    if (withNoCv.success) {
+      expect(withNoCv.data.noCv).toBe(true);
+      expect(withNoCv.data.rightToWork).toBe(true);
+      expect(withNoCv.data.consent).toBe(true);
+    }
+
+    const withCv = parseSubmission(
+      "candidate_registration",
+      fd({ ...base, cvPath: "cv/jordan-AbC123.pdf", cvName: "Jordan CV.pdf" }),
+      now,
+    );
+    expect(withCv.success).toBe(true);
+    if (withCv.success) expect(withCv.data.cv?.pathname).toBe("cv/jordan-AbC123.pdf");
+  });
 });

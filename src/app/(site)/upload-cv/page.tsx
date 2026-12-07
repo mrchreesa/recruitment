@@ -1,21 +1,21 @@
 import { JobSeekerForm } from "@/components/forms/job-seeker-form";
 import { Reveal } from "@/components/reveal";
-import { Button, Container, Eyebrow, Marquee, Pill } from "@/components/ui";
-import { contact, marqueeTerms } from "@/lib/content";
+import { Container, Eyebrow, Marquee, Pill } from "@/components/ui";
+import { contact, marqueeTerms, payments } from "@/lib/content";
 import { photo } from "@/lib/images";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Upload your CV",
+  title: "Register & upload your CV",
   description:
-    "Send us your CV and we'll call you within 24 hours. Pay the registration charge once, with no further fees or spam.",
+    "Upload your CV and complete your £30 Volunteer Parachute Candidate registration in one step. We'll call you within 24 hours, with no further fees.",
   path: "/upload-cv",
 });
 
 const whatHappens = [
-  { t: "Within 24 hours", b: "A named consultant calls you. Mobile, not a withheld number." },
-  { t: "Within 1 week", b: "We send you roles that actually fit your travel and hours." },
-  { t: "Within 2 weeks", b: "Interview or trial shift booked, with prep from us beforehand." },
+  { t: "Today", b: "Upload your CV, fill in your details and complete your £30 Registration Pack in one go." },
+  { t: "Within 24 hours", b: "A named consultant calls you to confirm your right to work in the UK and talk through suitable roles." },
+  { t: "Within 2 weeks", b: "Once your CV, payment and right to work are verified, we put you forward and book your start." },
 ];
 
 export default function UploadCvPage() {
@@ -27,18 +27,19 @@ export default function UploadCvPage() {
         <div className="pointer-events-none absolute -bottom-40 left-[5%] h-80 w-80 rounded-full bg-coral/20 blur-3xl" />
         <Container className="relative py-12 sm:py-16">
           <div className="max-w-3xl">
-            <Eyebrow tone="light">Upload your CV</Eyebrow>
+            <Eyebrow tone="light">Register &amp; upload your CV</Eyebrow>
             <h1 className="mt-5 text-[2.6rem] leading-[0.98] font-extrabold sm:text-6xl lg:text-[4rem]">
               Two minutes now.
               <br />
               A phone call <span className="text-zest">tomorrow.</span>
             </h1>
             <p className="mt-6 max-w-xl text-[1.05rem] leading-relaxed text-white/75">
-              Fill this in once. After registration, we&rsquo;ll match you against any position
-              within our jurisdiction.
+              Fill in your details, upload your CV and complete your one-off £30 Registration Pack
+              together. After registration, we&rsquo;ll match you against any position within our
+              jurisdiction.
             </p>
             <ul className="mt-7 flex flex-wrap gap-2">
-              {["Registration charge only", "No CV? No problem", "No further fees", "You can pause anytime"].map(
+              {["£30 one-off Registration Pack", "No CV? No problem", "No further fees", "Right to work checked before placement"].map(
                 (p) => (
                   <li key={p}>
                     <Pill tone="light">{p}</Pill>
@@ -59,7 +60,7 @@ export default function UploadCvPage() {
         <Container>
           <div className="grid gap-10 lg:grid-cols-[1.55fr_0.95fr] lg:gap-12">
             <Reveal>
-              <JobSeekerForm />
+              <JobSeekerForm paymentUrl={payments.candidateRegistration} />
             </Reveal>
 
             <aside className="flex flex-col gap-5 lg:sticky lg:top-28 lg:self-start">
@@ -101,12 +102,10 @@ export default function UploadCvPage() {
                   <span className="ml-2 text-lg font-bold">one-off</span>
                 </p>
                 <p className="mt-3 text-[0.9rem] leading-relaxed text-ink/80">
-                  Confirms your particulars meet regulations and registers your profile. No further
-                  fees at any time.
+                  Paid at the end of this form to confirm your particulars meet regulations and
+                  register your profile. No further fees at any time — and refunded if we later
+                  find you don&rsquo;t have the right to work in the UK.
                 </p>
-                <Button href="/register#candidate" variant="ink" size="md" full className="mt-5">
-                  Pay your Registration Pack
-                </Button>
               </div>
 
               <div className="rounded-5xl border-2 border-ink bg-coral p-7 shadow-block">

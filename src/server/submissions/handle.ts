@@ -56,6 +56,17 @@ export async function handleSubmission(
   const data = parsed.data;
 
   if (data.cv && !(await deps.cvExists(data.cv.pathname))) {
+    if (type === "candidate_registration" && data.answers.noCv !== true) {
+      console.warn(`[submit] CV ${data.cv.pathname} not found in storage — rejecting candidate registration`);
+      return {
+        state: {
+          status: "invalid",
+          fieldErrors: {
+            cvPath: "Your CV didn't finish uploading — please upload it again, or tick that you don't have one yet.",
+          },
+        },
+      };
+    }
     console.warn(`[submit] CV ${data.cv.pathname} not found in storage — saving without it`);
     delete data.cv;
   }

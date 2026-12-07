@@ -117,18 +117,18 @@ export const sectors: Sector[] = [
 export const seekerSteps = [
   {
     n: "01",
-    title: "Send us your CV",
-    body: "Two minutes, one form. No CV yet? Tell us what you've done and we'll help you build one.",
+    title: "Upload your CV & register",
+    body: "Two minutes, one form — attach your CV (or ask us to build one) and complete your one-off £30 Registration Pack together.",
   },
   {
     n: "02",
-    title: "Registration Pack",
-    body: "A one-off £30 to confirm your particulars meet regulations and register your profile. No further fees.",
+    title: "Have a proper chat",
+    body: "A real consultant calls you back within 24 hours to talk through your hours, travel and what you'd love to try.",
   },
   {
     n: "03",
-    title: "Have a proper chat",
-    body: "A real consultant calls you back within 24 hours to talk through your hours, travel and what you'd love to try.",
+    title: "Right-to-work check",
+    body: "We verify your authority to work in the UK (passport, share code or certificate) before putting your name forward.",
   },
   {
     n: "04",
@@ -167,7 +167,7 @@ export const employerSteps = [
 export const seekerFaqs = [
   {
     q: "Does it cost me anything?",
-    a: "Only your introductory Registration fee of £30, to make sure you are compliant. We do not charge you a fee for finding you work, for helping with your CV, or for any interview coaching. Nothing else. The employers pay us to find you.",
+    a: "Only your introductory Registration fee of £30, paid when you submit your CV and registration form to confirm you are compliant. We do not charge you a fee for finding you work, for helping with your CV, or for any interview coaching. Nothing else — and if we later find you do not have the right to work in the UK, we refund your £30.",
   },
   {
     q: "I don't have a CV. Can I still apply?",

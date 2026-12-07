@@ -53,6 +53,7 @@ export async function createSubmission(
         meetingType: data.meetingType ?? null,
         payload: data.answers,
         labels,
+        cvReceivedAt: data.cv ? now : null,
         consentAt: data.consent ? now : null,
         consentText: data.consent ? (CONSENT_TEXT[type] ?? null) : null,
         sourcePath: meta.sourcePath ?? null,

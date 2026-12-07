@@ -100,9 +100,17 @@ export const FIELD_LABELS: Record<SubmissionType, Record<string, string>> = {
     message: "How can we help?",
   },
   candidate_registration: {
-    name: "Your name",
-    phone: "Your contact telephone number",
-    email: "Your email",
+    name: "Full name",
+    phone: "Phone number",
+    email: "Email address",
+    location: "Your area",
+    workType: "Type of work",
+    availability: "When can you start?",
+    experience: "Previous experience or qualifications?",
+    rotation: "Weekly pattern that suits you",
+    noCv: "I don't have a CV yet — please help me build one",
+    message: "Tell us anything useful",
+    rightToWork: "Right to work in the UK",
   },
   employer_registration: {
     company: "Your company name",
@@ -112,9 +120,11 @@ export const FIELD_LABELS: Record<SubmissionType, Record<string, string>> = {
   },
 };
 
-/** Plain-text consent statement each form asks for (registrations have none). */
+/** Plain-text consent statement each form asks for (employer registration has none). */
 export const CONSENT_TEXT: Partial<Record<SubmissionType, string>> = {
   job_seeker:
+    "I'm happy for The JobFather to contact me about work and to hold my details in line with their privacy policy.",
+  candidate_registration:
     "I'm happy for The JobFather to contact me about work and to hold my details in line with their privacy policy.",
   employer_brief:
     "I'm happy for The JobFather to contact me about this vacancy and to hold these details in line with their privacy policy.",

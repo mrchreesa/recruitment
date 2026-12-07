@@ -15,3 +15,7 @@ export const MANUAL_STATUSES = ["new", "tried_calling", "contacted", "in_progres
 /** Where a candidate is with an employer they've been put forward to (matching). */
 export const MATCH_STAGES = ["suggested", "sent", "interview", "hired", "not_taken"] as const;
 export type MatchStage = (typeof MATCH_STAGES)[number];
+
+/** Compliance checks that must all be ticked before a candidate can be put forward or placed. */
+export const CANDIDATE_CHECKS = ["cv", "paid", "right_to_work"] as const;
+export type CandidateCheck = (typeof CANDIDATE_CHECKS)[number];

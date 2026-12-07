@@ -5,6 +5,7 @@ import { useEffect, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addMatchAction, removeMatchAction, searchForMatchAction, setMatchStageAction } from "@/app/admin/actions";
 import { MATCH_STAGES, type MatchStage } from "@/lib/admin/constants";
+import { CHECK_LABEL } from "@/lib/admin/readiness";
 import { cx } from "@/components/ui";
 import { MATCH_STAGE_LABEL, MATCH_STAGE_STYLE } from "./labels";
 
@@ -65,7 +66,7 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-line bg-bone p-3">
       <label className="flex flex-col gap-1 text-[0.68rem] font-bold tracking-[0.1em] text-ink-3 uppercase">
-        {side === "employer" ? "Find a job seeker" : "Find an employer"}
+        {side === "employer" ? "Find a candidate" : "Find an employer"}
         <input
           autoFocus
           type="search"
@@ -82,15 +83,27 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
       <ul id={listId} role="listbox" className="flex flex-col gap-1">
         {shown.map((r) => (
           <li key={r.id} role="option" aria-selected={false}>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => add(r)}
-              className="flex w-full items-center gap-2 rounded-xl bg-white px-3 py-2 text-left text-[0.84rem] hover:bg-grape-soft/60 disabled:opacity-60"
-            >
-              <span className="font-bold">{side === "employer" ? r.name : (r.company ?? r.name)}</span>
-              <span className="truncate text-ink-3">{[r.ref, r.location, r.sector].filter(Boolean).join(" · ")}</span>
-            </button>
+            {side === "employer" && !r.ready ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white/70 px-3 py-2 text-left text-[0.82rem] text-ink-3">
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-bold text-ink-2">{r.name}</span>{" "}
+                  <span>{[r.ref, `Missing: ${r.missing.map((k) => CHECK_LABEL[k]).join(", ")}`].join(" · ")}</span>
+                </span>
+                <Link href={`/admin/submissions?id=${r.id}`} scroll={false} className="shrink-0 font-semibold text-grape underline underline-offset-2">
+                  Check
+                </Link>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => add(r)}
+                className="flex w-full items-center gap-2 rounded-xl bg-white px-3 py-2 text-left text-[0.84rem] hover:bg-grape-soft/60 disabled:opacity-60"
+              >
+                <span className="font-bold">{side === "employer" ? r.name : (r.company ?? r.name)}</span>
+                <span className="truncate text-ink-3">{[r.ref, r.location, r.sector].filter(Boolean).join(" · ")}</span>
+              </button>
+            )}
           </li>
         ))}
       </ul>

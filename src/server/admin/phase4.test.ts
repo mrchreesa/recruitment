@@ -7,7 +7,7 @@ import { createSubmission } from "@/server/submissions/create";
 import { createTestDb } from "@/test/db";
 import { addMatch, matchesFor, removeMatch, searchForMatch, setMatchStage } from "./matching";
 import { deleteView, listSavedViews, MAX_SAVED_VIEWS, normaliseInboxQuery, saveView } from "./saved-views";
-import { erasePeople } from "./workflow";
+import { erasePeople, setCandidateCheck } from "./workflow";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -46,6 +46,12 @@ const employer = (company: string) => ({
   consent: "on",
 });
 
+async function clearCandidate(id: string) {
+  await setCandidateCheck(db, staff, id, "cv", true, now);
+  await setCandidateCheck(db, staff, id, "paid", true, now);
+  await setCandidateCheck(db, staff, id, "right_to_work", true, now);
+}
+
 beforeEach(async () => {
   await db.delete(activity);
   await db.delete(submissions);
@@ -83,9 +89,19 @@ describe("saved views", () => {
 });
 
 describe("matching", () => {
-  it("puts a candidate forward, moves them through stages, and logs both sides", async () => {
+  it("blocks putting a candidate forward until all 3 compliance checks are ticked", async () => {
     const js = await seed("job_seeker", seeker("Amara Bello"));
     const eb = await seed("employer_brief", employer("Acme"));
+    await expect(addMatch(db, staff, eb.id, js.id, now)).rejects.toThrow(/All compliance checks must be ticked/);
+
+    const unready = await searchForMatch(db, "candidates", "amara");
+    expect(unready).toHaveLength(1);
+    expect(unready[0]).toMatchObject({ id: js.id, ready: false, missing: ["cv", "paid", "right_to_work"] });
+
+    await clearCandidate(js.id);
+    const ready = await searchForMatch(db, "candidates", "amara");
+    expect(ready[0]).toMatchObject({ id: js.id, ready: true, missing: [] });
+
     const id = await addMatch(db, staff, eb.id, js.id, now);
     await expect(addMatch(db, staff, eb.id, js.id, now)).rejects.toThrow("already on this shortlist");
     await setMatchStage(db, staff, id, "interview", now);
@@ -97,7 +113,7 @@ describe("matching", () => {
     expect(fromCandidate.map((m) => m.id)).toEqual([id]);
 
     const kinds = async (sid: string) => (await db.select().from(activity).where(eq(activity.submissionId, sid))).map((a) => a.kind).sort();
-    expect(await kinds(js.id)).toEqual(["created", "match_added", "match_stage_changed"]);
+    expect(await kinds(js.id)).toEqual(["check_updated", "check_updated", "check_updated", "created", "match_added", "match_stage_changed"]);
     expect(await kinds(eb.id)).toEqual(["created", "match_added", "match_stage_changed"]);
 
     await removeMatch(db, staff, id, now);
@@ -120,6 +136,7 @@ describe("matching", () => {
 
   it("disappears when either side is erased", async () => {
     const js = await seed("job_seeker", seeker("Amara Bello"));
+    await clearCandidate(js.id);
     const eb = await seed("employer_brief", employer("Acme"));
     await addMatch(db, staff, eb.id, js.id, now);
     await erasePeople(db, admin, { primaryId: js.id, ids: [js.id], confirmName: "Amara Bello" }, now);

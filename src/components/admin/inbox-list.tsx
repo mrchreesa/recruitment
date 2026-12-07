@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { serializeInbox, type InboxFilters } from "@/lib/admin/search-params";
+import { candidateReadiness } from "@/lib/admin/readiness";
 import type { InboxRow } from "@/server/admin/queries";
 import { cx } from "@/components/ui";
 import { RowCheck } from "./bulk";
@@ -18,7 +19,10 @@ export function StatusPill({ status }: { status: InboxRow["status"] }) {
 function keyFacts(row: InboxRow): string[] {
   switch (row.type) {
     case "job_seeker":
-      return [row.location, row.sector, row.availability].filter(Boolean) as string[];
+    case "candidate_registration": {
+      const facts = [row.location, row.sector, row.availability].filter(Boolean) as string[];
+      return facts.length ? facts : [row.email];
+    }
     case "employer_brief":
       return [row.company, row.sector, row.staffCount && `${row.staffCount} staff`, row.urgency].filter(Boolean) as string[];
     case "booking":
@@ -82,6 +86,23 @@ export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: I
                 <span className="mt-1.5 flex items-center gap-2">
                   <StatusPill status={row.status} />
                   {row.hasCv && <span className="rounded-full border border-line px-2 py-0.5 text-[0.68rem] font-semibold text-ink-3">CV</span>}
+                  {(row.type === "candidate_registration" || row.type === "job_seeker") &&
+                    row.status !== "awaiting_payment" &&
+                    (() => {
+                      const r = candidateReadiness(row);
+                      return (
+                        <span
+                          className={cx(
+                            "rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold whitespace-nowrap",
+                            r.ready
+                              ? "border-zest-deep bg-zest-soft text-ink"
+                              : "border-line bg-cream text-ink-3",
+                          )}
+                        >
+                          {r.ready ? "Cleared" : `${r.completed}/3 checks`}
+                        </span>
+                      );
+                    })()}
                   {row.followUpAt && (
                     <span className={cx("text-[0.72rem]", overdue ? "font-bold text-coral" : "text-ink-3")} title={exact(row.followUpAt)}>
                       Follow up {when(row.followUpAt)}

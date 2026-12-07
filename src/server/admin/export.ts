@@ -41,6 +41,8 @@ export function submissionsCsv(rows: Awaited<ReturnType<typeof exportRows>>, typ
     "Assigned to",
     "Follow up",
     "Paid",
+    "CV received",
+    "Right to work verified",
     ...answerFields.map((f) => (type ? FIELD_LABELS[type][f] : "Message")),
   ];
   const data = rows.map(({ s, assigneeName }) => {
@@ -62,6 +64,8 @@ export function submissionsCsv(rows: Awaited<ReturnType<typeof exportRows>>, typ
       assigneeName,
       stamp(s.followUpAt),
       stamp(s.paidAt),
+      stamp(s.cvReceivedAt),
+      stamp(s.rightToWorkAt),
       ...answerFields.map((f) => {
         const v = payload[f];
         return v === true ? "Yes" : v === false ? "No" : v;
