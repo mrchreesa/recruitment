@@ -1,5 +1,6 @@
 import { photo } from "@/lib/images";
 import { contact } from "@/lib/content";
+import { fees } from "@/lib/fees";
 import { Button, Container, SectionHeading } from "../ui";
 import { Reveal } from "../reveal";
 
@@ -11,7 +12,7 @@ const paths = [
     bullets: [
       "Specialising in Volunteer Parachute Positions",
       "Expenses of £100 paid at the end of every week",
-      "One-off Registration Pack — £30, to confirm your particulars meet regulations and register your profile",
+      `One-off Registration Pack for ${fees.candidateRegistration.price} including VAT`,
       "Help can be given improving your CV",
       "Pre-selected choice of positions in warehouse, hospitality, care & production. First-timers welcome",
     ],
@@ -30,10 +31,9 @@ const paths = [
       "We will have a vetted shortlist ready",
       "Right-to-work checked and referenced",
       "Ready to start — why not try a Volunteer Parachute Candidate?",
-      "Eliminating National Insurance, minimum wages and sick pay",
       "Test a Volunteer Parachute Candidate in position for 3 months before offering full-time engagement",
       "Many looking for new positions — immediate start",
-      "Voluntary positions — only pay £100 expenses per week",
+      "You pay each candidate £100 in weekly expenses directly",
     ],
     primary: { href: "/employers#brief", label: "Send your brief" },
     secondary: { href: "/book", label: "Book a call with a Consultant" },

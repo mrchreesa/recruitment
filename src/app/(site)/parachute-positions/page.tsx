@@ -1,6 +1,7 @@
 import { Reveal } from "@/components/reveal";
 import { PageHero } from "@/components/sections/page-hero";
 import { Button, Container, Eyebrow, SectionHeading } from "@/components/ui";
+import { fees } from "@/lib/fees";
 import { photo } from "@/lib/images";
 import { pageMetadata } from "@/lib/seo";
 
@@ -25,7 +26,7 @@ const employerReasons = [
   "You are looking to fill basic start-up positions, warehouse duties, shelf-filling roles, general cleaning or odd-job positions — short-term only.",
 ];
 
-const employerHeadlines = ["No National Insurance", "No tax", "No payroll", "Expenses only of £100 per week"];
+const employerHeadlines = ["9 hours a week", "3-month placements", "£100 weekly expenses paid directly to the candidate"];
 
 const employerAdvantages = [
   "To experience a person’s suitability before offering a permanent contract.",
@@ -185,7 +186,7 @@ function JobSeekers() {
             </ul>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Button href="/upload-cv" variant="grape" size="lg">
-                Upload CV &amp; register — £30
+                Upload CV &amp; register — {fees.candidateRegistration.price} incl. VAT
               </Button>
               <Button href="/job-seekers" variant="outline" size="lg" arrow={false}>
                 For job seekers

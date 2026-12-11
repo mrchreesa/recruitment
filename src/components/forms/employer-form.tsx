@@ -14,6 +14,7 @@ import {
   staffTypeOptions,
   urgencyOptions,
 } from "@/lib/content";
+import { fees } from "@/lib/fees";
 
 export function EmployerForm({ id = "brief" }: { id?: string }) {
   return (
@@ -23,7 +24,7 @@ export function EmployerForm({ id = "brief" }: { id?: string }) {
       submitLabel="Send hiring brief"
       accent="grape"
       successTitle="Brief received."
-      successBody="A consultant will call you back during office hours to talk through your brief. To get on our shortlist, complete your £1,250 company registration — it includes your first Volunteer Parachute Candidate."
+      successBody={`A consultant will call you back during office hours to talk through your brief. Employer sign-on is ${fees.employerSignOn.price} including VAT and covers affiliation and your first candidate’s first quarter.`}
       next={{ href: "/register#employer", label: "Register your company" }}
       footnote={
         <>

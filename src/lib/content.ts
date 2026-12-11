@@ -1,3 +1,4 @@
+import { fees } from "./fees";
 import { photo } from "./images";
 
 export const BRAND = "The JobFather";
@@ -16,18 +17,9 @@ export const contact = {
   ] as const,
 };
 
-/**
- * Stripe Payment Links (live) for the registration page.
- * If a link is emptied, the register page asks the visitor to call the office
- * instead of sending them to checkout.
- */
+/** Candidate Stripe Payment Link, used for the one-off registration. */
 export const payments = {
-  /** £30 one-off — plink_1Ug1kNDIFudheP1LkmasxKkS */
   candidateRegistration: "https://buy.stripe.com/8x228rcU17NA6cz5YI3Nm00",
-  /** £1,250 one-off — plink_1Ug1kODIFudheP1LYHsIzrFU */
-  employerRegistration: "https://buy.stripe.com/00w4gz2fnd7U30nbj23Nm01",
-  /** £250 per quarter subscription, quantity adjustable — plink_1Ug1kPDIFudheP1LpzQUv5H9. Not linked on the site; send to employers directly. */
-  additionalCandidate: "https://buy.stripe.com/7sY8wP5rz5FsasPgDm3Nm02",
 };
 
 /* ------------------------------------------------------------------ */
@@ -118,7 +110,7 @@ export const seekerSteps = [
   {
     n: "01",
     title: "Upload your CV & register",
-    body: "Two minutes, one form — attach your CV (or ask us to build one) and complete your one-off £30 Registration Pack together.",
+    body: `Two minutes, one form. Attach your CV (or ask us to build one) and complete your one-off Registration Pack for ${fees.candidateRegistration.price} including VAT.`,
   },
   {
     n: "02",
@@ -146,7 +138,7 @@ export const employerSteps = [
   {
     n: "02",
     title: "Register your company",
-    body: "A one-off £1,250, which includes your first Volunteer Parachute Candidate.",
+    body: `Pay ${fees.employerSignOn.price} including VAT at sign-on. That covers your one-off affiliation and your first candidate’s first quarter.`,
   },
   {
     n: "03",
@@ -167,7 +159,7 @@ export const employerSteps = [
 export const seekerFaqs = [
   {
     q: "Does it cost me anything?",
-    a: "Only your introductory Registration fee of £30, paid when you submit your CV and registration form to confirm you are compliant. We do not charge you a fee for finding you work, for helping with your CV, or for any interview coaching. Nothing else — and if we later find you do not have the right to work in the UK, we refund your £30.",
+    a: `Your one-off registration fee is ${fees.candidateRegistration.price} including VAT (${fees.candidateRegistration.breakdown}). You pay when you submit your CV and registration form. We do not charge you a fee for finding you work, for helping with your CV, or for any interview coaching. If we later find you do not have the right to work in the UK, we refund your ${fees.candidateRegistration.price}.`,
   },
   {
     q: "I don't have a CV. Can I still apply?",
@@ -194,7 +186,7 @@ export const seekerFaqs = [
 export const employerFaqs = [
   {
     q: "What do you charge?",
-    a: "After your one-off Registration fee of £1,250 (which includes your first Volunteer Parachute Candidate), you only pay us £250 per quarter per candidate. You also pay the Volunteer Parachute Worker £100 expenses directly, at the end of every week's task, for the quarter.",
+    a: `Your employer sign-on is ${fees.employerSignOn.price} including VAT. It combines your one-off affiliation fee of ${fees.employerAffiliation.price} (${fees.employerAffiliation.breakdown}) and your first candidate’s first quarterly arrangement fee of ${fees.quarterlyArrangement.price} (${fees.quarterlyArrangement.breakdown}). Each additional or continuing candidate costs ${fees.quarterlyArrangement.price} including VAT per quarter. You also pay each candidate £100 in weekly expenses directly.`,
   },
   {
     q: "What is a Volunteer Parachute Position?",

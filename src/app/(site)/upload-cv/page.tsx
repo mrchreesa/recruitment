@@ -2,18 +2,19 @@ import { JobSeekerForm } from "@/components/forms/job-seeker-form";
 import { Reveal } from "@/components/reveal";
 import { Container, Eyebrow, Marquee, Pill } from "@/components/ui";
 import { contact, marqueeTerms, payments } from "@/lib/content";
+import { fees } from "@/lib/fees";
 import { photo } from "@/lib/images";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "Register & upload your CV",
   description:
-    "Upload your CV and complete your £30 Volunteer Parachute Candidate registration in one step. We'll call you within 24 hours, with no further fees.",
+    `Upload your CV and register as a Volunteer Parachute Candidate for ${fees.candidateRegistration.price} including VAT. We’ll call within 24 hours, with no further fees.`,
   path: "/upload-cv",
 });
 
 const whatHappens = [
-  { t: "Today", b: "Upload your CV, fill in your details and complete your £30 Registration Pack in one go." },
+  { t: "Today", b: "Upload your CV, fill in your details and complete your one-off Registration Pack." },
   { t: "Within 24 hours", b: "A named consultant calls you to confirm your right to work in the UK and talk through suitable roles." },
   { t: "Within 2 weeks", b: "Once your CV, payment and right to work are verified, we put you forward and book your start." },
 ];
@@ -34,12 +35,12 @@ export default function UploadCvPage() {
               A phone call <span className="text-zest">tomorrow.</span>
             </h1>
             <p className="mt-6 max-w-xl text-[1.05rem] leading-relaxed text-white/75">
-              Fill in your details, upload your CV and complete your one-off £30 Registration Pack
-              together. After registration, we&rsquo;ll match you against any position within our
+              Fill in your details, upload your CV and complete your one-off Registration Pack for{" "}
+              {fees.candidateRegistration.price} including VAT. After registration, we&rsquo;ll match you against any position within our
               jurisdiction.
             </p>
             <ul className="mt-7 flex flex-wrap gap-2">
-              {["£30 one-off Registration Pack", "No CV? No problem", "No further fees", "Right to work checked before placement"].map(
+              {["No CV? No problem", "No further fees", "Right to work checked before placement"].map(
                 (p) => (
                   <li key={p}>
                     <Pill tone="light">{p}</Pill>
@@ -98,11 +99,11 @@ export default function UploadCvPage() {
               <div className="rounded-5xl border-2 border-ink bg-zest p-7 shadow-block">
                 <Eyebrow tone="grape">Registration Pack</Eyebrow>
                 <p className="mt-3 font-display text-5xl leading-none font-extrabold">
-                  £30
-                  <span className="ml-2 text-lg font-bold">one-off</span>
+                  {fees.candidateRegistration.price}
+                  <span className="ml-2 text-lg font-bold">incl. VAT</span>
                 </p>
                 <p className="mt-3 text-[0.9rem] leading-relaxed text-ink/80">
-                  Paid at the end of this form to confirm your particulars meet regulations and
+                  One-off payment ({fees.candidateRegistration.breakdown}) at the end of this form to confirm your particulars meet regulations and
                   register your profile. No further fees at any time — and refunded if we later
                   find you don&rsquo;t have the right to work in the UK.
                 </p>

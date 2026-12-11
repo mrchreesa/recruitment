@@ -53,8 +53,11 @@ everyone else from **Team**. Locally, sign-in emails are printed to the dev serv
 - **Calendar**: bookings by week; two at the same time are flagged.
 - **Registrations** stay "Awaiting payment" until Stripe confirms (webhook at
   `/api/stripe/webhook`) or someone clicks "Mark as paid"; either way the team alert is sent then.
-  A payment only counts for the registration type its Payment Link sells (candidate £30 /
-  employer £1,250), matched by the ref sent as `client_reference_id`, else the payer's email.
+  The webhook matches registrations within the Payment Link's registration type by
+  `client_reference_id`, then payer email. For employer sign-on, set `STRIPE_EMPLOYER_LINK_URL`
+  and `STRIPE_EMPLOYER_LINK_ID` to the same £1,500 including VAT Payment Link before deploying.
+  Without the replacement link, the registration page gives employers the office number.
+  The £300 including VAT quarterly link is managed and shared separately in Stripe.
 - **Team** and **Backups** (admins): add people, change roles, remove access; a full data backup is
   saved every Sunday (last 8 kept, in the private Blob store). Restore with
   `node scripts/restore-backup.mjs <file.json.gz>` into an empty database — it leaves out

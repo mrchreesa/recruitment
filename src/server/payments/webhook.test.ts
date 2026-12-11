@@ -5,8 +5,9 @@ import type { Db } from "@/server/db/client";
 import { submissions } from "@/server/db/schema";
 import { createSubmission } from "@/server/submissions/create";
 import { createTestDb } from "@/test/db";
+import { employerCheckoutUrl, previousEmployerLinkId } from "./links";
 import { signStripePayload } from "./stripe-signature";
-import { handleStripeWebhook } from "./webhook";
+import { handleStripeWebhook, registrationPaymentLinks } from "./webhook";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -42,9 +43,9 @@ async function registration(email: string, type: "candidate_registration" | "emp
   return createSubmission(db, { type, data: parsed.data, meta: { now } });
 }
 
-function deliver(event: object) {
+function deliver(event: object, paymentLinks: ReturnType<typeof registrationPaymentLinks> = links) {
   const body = JSON.stringify(event);
-  return handleStripeWebhook(db, body, signStripePayload(body, secret, now), secret, now, links);
+  return handleStripeWebhook(db, body, signStripePayload(body, secret, now), secret, now, paymentLinks);
 }
 
 const completed = (id: string, object: object) => ({
@@ -87,8 +88,32 @@ describe("Stripe webhook", () => {
     expect(row.status).toBe("new");
   });
 
+  it("accepts payments from the new and previous employer links during cutover", async () => {
+    const oldRegistration = await registration("previous@example.com", "employer_registration");
+    const newRegistration = await registration("replacement@example.com", "employer_registration");
+    const paymentLinks = registrationPaymentLinks({ STRIPE_EMPLOYER_LINK_ID: EMPLOYER_LINK });
+    for (const [record, link] of [[oldRegistration, previousEmployerLinkId], [newRegistration, EMPLOYER_LINK]] as const) {
+      const event = completed(`evt_${record.ref}`, { client_reference_id: record.ref, payment_link: link });
+      expect(await deliver(event, paymentLinks)).toMatchObject({ result: "paid", alert: { ref: record.ref } });
+    }
+  });
+
   it("rejects bad signatures", async () => {
     const body = JSON.stringify(completed("evt_6", {}));
     expect(await handleStripeWebhook(db, body, signStripePayload(body, "whsec_wrong", now), secret, now)).toEqual({ status: 400, reason: "signature" });
+  });
+});
+
+describe("Employer checkout configuration", () => {
+  it("requires the replacement link and rejects the old checkout", () => {
+    const config = {
+      STRIPE_EMPLOYER_LINK_URL: "https://buy.stripe.com/test_replacement",
+      STRIPE_EMPLOYER_LINK_ID: EMPLOYER_LINK,
+    };
+    expect(employerCheckoutUrl({})).toBe("");
+    expect(employerCheckoutUrl({ ...config, STRIPE_EMPLOYER_LINK_ID: "" })).toBe("");
+    expect(employerCheckoutUrl({ ...config, STRIPE_EMPLOYER_LINK_ID: previousEmployerLinkId })).toBe("");
+    expect(employerCheckoutUrl({ ...config, STRIPE_EMPLOYER_LINK_URL: "https://buy.stripe.com/00w4gz2fnd7U30nbj23Nm01" })).toBe("");
+    expect(employerCheckoutUrl(config)).toBe(config.STRIPE_EMPLOYER_LINK_URL);
   });
 });

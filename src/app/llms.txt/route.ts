@@ -1,4 +1,5 @@
 import { BRAND, contact, employerFaqs, seekerFaqs } from "@/lib/content";
+import { fees } from "@/lib/fees";
 import { absoluteUrl, indexedPages } from "@/lib/seo";
 
 /**
@@ -25,9 +26,9 @@ export function GET() {
 
 ## Fees
 
-- Volunteer Parachute Candidate Registration: £30, one-off. No further fees at any time.
-- Employer Registration: £1,250, one-off, including the first Volunteer Parachute Candidate.
-- Each additional or on-going Volunteer Parachute Candidate: £250 per quarter, payable by the employer.
+- Volunteer Parachute Candidate Registration: ${fees.candidateRegistration.price} including VAT (${fees.candidateRegistration.breakdown}), one-off. No further fees at any time.
+- Employer sign-on: ${fees.employerSignOn.price} including VAT. It covers the one-off affiliation fee of ${fees.employerAffiliation.price} (${fees.employerAffiliation.breakdown}) and the first candidate’s first quarter.
+- Candidate arrangement: ${fees.quarterlyArrangement.price} including VAT (${fees.quarterlyArrangement.breakdown}) per candidate per quarter. This applies to each additional or continuing candidate.
 - If a candidate is found to be unsuitable within 2 weeks, a replacement is found at no additional charge.
 
 ## Contact

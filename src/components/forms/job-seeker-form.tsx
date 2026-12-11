@@ -18,6 +18,7 @@ import {
   rotationOptions,
   workTypes,
 } from "@/lib/content";
+import { fees } from "@/lib/fees";
 
 export function JobSeekerForm({
   id = "apply",
@@ -31,14 +32,14 @@ export function JobSeekerForm({
       type="candidate_registration"
       id={id}
       paymentUrl={paymentUrl}
-      submitLabel="Continue to payment — £30"
+      submitLabel={`Continue to payment — ${fees.candidateRegistration.price} incl. VAT`}
       accent="zest"
       successTitle="Nice one — that's in."
       successBody={`A consultant will call you back within 24 hours (Mon–Sat). Save our number, ${contact.phone}, so you don't miss us.`}
       footnote={
         <>
-          You&rsquo;ll continue to our secure Stripe payment page to complete your £30 Registration
-          Pack. No further fees at any time.
+          You&rsquo;ll continue to our secure Stripe payment page to pay {fees.candidateRegistration.price} including VAT.
+          No further fees at any time.
         </>
       }
     >
@@ -112,15 +113,15 @@ export function JobSeekerForm({
                 Volunteer Parachute Candidate Registration
               </p>
               <p className="mt-1 text-[0.82rem] leading-relaxed text-ink-2">
-                Confirms your particulars meet regulations and registers your profile. After your
+                {fees.candidateRegistration.breakdown}. Confirms your particulars meet regulations and registers your profile. After your
                 Registration Pack there are no further fees at any time. If we later find you
-                don&rsquo;t have the right to work in the UK, we will refund your £30.
+                don&rsquo;t have the right to work in the UK, we will refund your {fees.candidateRegistration.price}.
               </p>
             </div>
             <div className="shrink-0 text-right">
-              <span className="block font-display text-[1.6rem] leading-none font-extrabold">£30</span>
+              <span className="block font-display text-[1.6rem] leading-none font-extrabold">{fees.candidateRegistration.price}</span>
               <span className="mt-1 block text-[0.7rem] font-bold uppercase tracking-wider text-ink-3">
-                One-off
+                Incl. VAT
               </span>
             </div>
           </div>

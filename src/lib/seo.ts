@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BRAND, contact } from "./content";
+import { fees } from "./fees";
 import { siteUrl } from "./site";
 
 /** The site-wide share card (app/opengraph-image.tsx), re-attached on every page. */
@@ -93,7 +94,7 @@ export function organizationJsonLd() {
             closes: "15:00",
           },
         ],
-        priceRange: "£30 – £1,250",
+        priceRange: `${fees.candidateRegistration.price} – ${fees.employerSignOn.price}`,
         knowsAbout: ["Volunteer Parachute Positions", "Recruitment", "CV help", "Interview coaching"],
         hasOfferCatalog: {
           "@type": "OfferCatalog",
@@ -105,23 +106,24 @@ export function organizationJsonLd() {
               description:
                 "One-off Registration Pack to confirm a candidate's particulars meet regulations and register their profile. No further fees.",
               url: url("/upload-cv"),
-              ...gbp(30),
+              ...gbp(fees.candidateRegistration.total),
             },
             {
               "@type": "Offer",
-              name: "Employer Registration",
-              description: "One-off employer registration, including the first Volunteer Parachute Candidate.",
+              name: "Employer sign-on",
+              description: "Includes VAT, one-off affiliation and the first candidate’s first quarter.",
               url: url("/register#employer"),
-              ...gbp(1250),
+              ...gbp(fees.employerSignOn.total),
             },
             {
               "@type": "Offer",
-              name: "Additional Volunteer Parachute Candidate",
-              description: "Each additional or on-going Volunteer Parachute Candidate, payable by the employer.",
+              name: "Quarterly candidate arrangement",
+              description: "Per candidate per quarter, including VAT. Applies to each additional or continuing candidate.",
               url: url("/register#employer"),
               priceSpecification: {
                 "@type": "UnitPriceSpecification",
-                ...gbp(250),
+                ...gbp(fees.quarterlyArrangement.total),
+                valueAddedTaxIncluded: true,
                 billingDuration: "P3M",
               },
             },

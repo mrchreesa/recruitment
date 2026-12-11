@@ -3,17 +3,18 @@ import { EmployerForm } from "@/components/forms/employer-form";
 import { Reveal } from "@/components/reveal";
 import { PageHero } from "@/components/sections/page-hero";
 import { Steps } from "@/components/sections/steps";
-import { Button, Container, Eyebrow, SectionHeading } from "@/components/ui";
+import { Button, Container, SectionHeading } from "@/components/ui";
 import { employerFaqs, employerSteps } from "@/lib/content";
 import { JsonLd } from "@/components/json-ld";
 import { faqJsonLd } from "@/lib/seo";
+import { fees } from "@/lib/fees";
 import { photo } from "@/lib/images";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "For employers",
   description:
-    "Volunteer Parachute Positions for employers in Croydon & South London. Pre-selected candidates for 9 hours a week, from a one-off £1,250 registration.",
+    `Find a pre-selected Volunteer Parachute Candidate for 9 hours a week in Croydon and South London. Employer sign-on is ${fees.employerSignOn.price} including VAT.`,
   path: "/employers",
 });
 
@@ -33,9 +34,9 @@ const problems = [
 ];
 
 const guarantees = [
-  { v: "£1,250", l: "One-off registration, incl. your first candidate" },
-  { v: "£250", l: "Per additional candidate, per quarter" },
-  { v: "9 hrs", l: "Per week, in a rotation to suit you" },
+  { v: fees.employerSignOn.price, l: "Sign-on incl. VAT, with your first candidate’s first quarter" },
+  { v: fees.employerAffiliation.price, l: "One-off affiliation incl. VAT, included in sign-on" },
+  { v: fees.quarterlyArrangement.price, l: "Per candidate per quarter, incl. VAT" },
   { v: "2 wks", l: "Free replacement if it doesn’t work out" },
 ];
 
@@ -46,18 +47,15 @@ export default function EmployersPage() {
         eyebrow="For employers"
         title={
           <>
-            Staff who turn up,
-            <br />
-            fit in and
-            <br />
-            <span className="text-zest">stay put.</span>
+            Why try a Volunteer <span className="text-zest">Parachute Candidate?</span>
           </>
         }
-        lead="We specialise in Volunteer Parachute Positions across Croydon and South London — pre-selected candidates for 9 hours a week, in a rotation to suit your business."
-        primary={{ href: "#brief", label: "Send us a brief" }}
+        lead="Cover a short-term staffing gap or see how a pre-selected candidate fits your team before offering a permanent role. Agree a weekly rota that suits you both, and pay the candidate £100 in expenses directly at the end of each week."
+        pills={["9 hours per week", "3-month placements"]}
+        primary={{ href: "#brief", label: "Tell us what you need" }}
         secondary={{ href: "/book", label: "Book a consultation" }}
-        image={photo.handshakeLaptop({ w: 900, h: 1100 })}
-        imageAlt="A hiring manager shaking hands with a new recruit"
+        image={photo.warehouseTeam({ w: 900, h: 1100 })}
+        imageAlt="Warehouse staff in hi-vis walking through a distribution centre"
       />
 
       <Guarantees />
@@ -77,7 +75,6 @@ export default function EmployersPage() {
         tone="dark"
       />
 
-      <WhyParachute />
       <BriefSection />
       <Faqs />
     </>
@@ -114,9 +111,8 @@ function Problems() {
           eyebrow="Let's be honest"
           title={
             <>
-              You&rsquo;ve probably been
-              <br />
-              <span className="marker-coral">burned before</span>
+              Staff who turn up, fit in and{" "}
+              <span className="marker-coral">stay put</span>
             </>
           }
           lead="Three things clients tell us they hated about their last agency — and exactly what we do instead."
@@ -147,69 +143,6 @@ function Problems() {
             </Reveal>
           ))}
         </ul>
-      </Container>
-    </section>
-  );
-}
-
-const parachutePoints = [
-  "9 hours per week, in a rotation to suit you and the candidate",
-  "A revolving 3-month position — test a candidate before offering full-time engagement",
-  "You pay the candidate £100 expenses directly, at the end of every week",
-  "Eliminating National Insurance, minimum wages and sick pay, as a Parachute Candidate is a voluntary worker",
-];
-
-function WhyParachute() {
-  return (
-    <section className="border-b-2 border-ink bg-cream py-16 sm:py-24">
-      <Container>
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          <Reveal className="relative">
-            <div className="overflow-hidden rounded-5xl border-2 border-ink shadow-block-lg">
-              <img
-                src={photo.warehouseBoxes({ w: 900, h: 750 })}
-                alt="A young warehouse operative at work"
-                loading="lazy"
-                className="aspect-[6/5] w-full object-cover"
-              />
-            </div>
-            <div className="absolute -bottom-5 -left-3 rotate-[-3deg] rounded-3xl border-2 border-ink bg-white px-5 py-4 shadow-block sm:-left-6">
-              <p className="font-display text-3xl font-extrabold leading-none text-grape">£100</p>
-              <p className="mt-1 max-w-[10rem] text-[0.76rem] leading-snug font-semibold text-ink-2">
-                expenses per week, paid by you to the candidate
-              </p>
-            </div>
-          </Reveal>
-
-          <div>
-            <Eyebrow>Our speciality</Eyebrow>
-            <h2 className="mt-5 text-[2.1rem] leading-[1.03] font-extrabold sm:text-5xl">
-              Why try a Volunteer
-              <br />
-              Parachute Candidate?
-            </h2>
-            <ul className="mt-7 flex flex-col gap-3.5">
-              {parachutePoints.map((p) => (
-                <li key={p} className="flex items-start gap-3 text-[1rem] leading-relaxed text-ink-2">
-                  <span className="mt-[5px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2 border-ink bg-zest">
-                    <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="none" stroke="#14121A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 8.5l3.5 3.5L13 4.5" />
-                    </svg>
-                  </span>
-                  {p}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button href="#brief" variant="grape" size="lg">
-                Tell us what you need
-              </Button>
-              <Button href="/parachute-positions#employers" variant="outline" size="lg" arrow={false}>
-                Why offer one?
-              </Button>
-            </div>
-          </div>
-        </div>
       </Container>
     </section>
   );
@@ -251,15 +184,18 @@ function BriefSection() {
 
             <div className="mt-9 rounded-4xl border-2 border-ink bg-grape p-6 text-white">
               <p className="font-display text-[1.25rem] leading-snug font-extrabold">
-                Register your company for £1,250 and get on our shortlist.
+                Register your company for {fees.employerSignOn.price} including VAT.
               </p>
               <p className="mt-2 text-[0.9rem] text-white/75">
-                Includes your first Volunteer Parachute Candidate.
+                Includes your one-off affiliation and the first quarter for your first candidate.
               </p>
               <Button href="/register#employer" variant="zest" size="sm" className="mt-5">
                 Register your company
               </Button>
             </div>
+            <Button href="/parachute-positions#employers" variant="outline" size="sm" className="mt-4">
+              More about Parachute Positions
+            </Button>
           </div>
 
           <Reveal>

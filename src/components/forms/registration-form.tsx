@@ -4,12 +4,13 @@ import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { submitForm } from "@/app/actions/submit";
 import { contact } from "@/lib/content";
+import { fees } from "@/lib/fees";
 import type { SubmissionType } from "@/lib/forms/definitions";
 import { IDLE, type SubmitState } from "@/lib/forms/submit-state";
 import { Button, Eyebrow, cx } from "../ui";
 import { Field, FormGuards, SubmitProblem } from "./form-kit";
 
-type Fee = { label: ReactNode; price: string; per: string };
+type Fee = { label: string; price: string; breakdown?: string };
 
 /**
  * Collects the registrant's details, saves them (as "awaiting payment"), then hands off to a
@@ -40,18 +41,13 @@ function RegistrationCard({
   payLabel: string;
   surface: string;
 }) {
-  const [unavailable, setUnavailable] = useState(false);
   const [state, setState] = useState<SubmitState>(IDLE);
   const [pending, startTransition] = useTransition();
   const turnstileRef = useRef<TurnstileInstance | null>(null);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (pending) return;
-    if (!paymentUrl) {
-      setUnavailable(true);
-      return;
-    }
+    if (pending || !paymentUrl) return;
     const data = new FormData(e.currentTarget);
     startTransition(async () => {
       const result = await submitForm(type, IDLE, data);
@@ -80,16 +76,19 @@ function RegistrationCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-5 p-7 sm:p-9">
-        {children}
+        {paymentUrl && children}
 
         <dl className="mt-2 flex flex-col divide-y-2 divide-line rounded-3xl border-2 border-ink">
           {fees.map((f) => (
             <div key={f.price} className="flex items-start justify-between gap-4 px-5 py-4">
-              <dt className="text-[0.9rem] leading-snug font-semibold text-ink-2">{f.label}</dt>
+              <dt className="text-[0.9rem] leading-snug font-semibold text-ink-2">
+                {f.label}
+                {f.breakdown && <span className="mt-1 block text-[0.78rem] text-ink-3">{f.breakdown}</span>}
+              </dt>
               <dd className="shrink-0 text-right">
                 <span className="block font-display text-[1.5rem] leading-none font-extrabold">{f.price}</span>
                 <span className="mt-1 block text-[0.72rem] font-bold uppercase tracking-wider text-ink-3">
-                  {f.per}
+                  Incl. VAT
                 </span>
               </dd>
             </div>
@@ -98,17 +97,16 @@ function RegistrationCard({
 
         {notes}
 
-        <FormGuards turnstileRef={turnstileRef} />
+        {paymentUrl && <FormGuards turnstileRef={turnstileRef} />}
         <SubmitProblem state={state} type={type} />
 
         <div className="mt-auto pt-3">
-          {unavailable ? (
-            <p role="status" className="rounded-2xl border-2 border-ink bg-butter-soft px-5 py-4 text-[0.9rem] leading-relaxed text-ink">
-              <span className="font-bold">Online payment is being set up.</span> Please call us on{" "}
+          {!paymentUrl ? (
+            <p className="rounded-2xl border-2 border-ink bg-butter-soft px-5 py-4 text-[0.9rem] leading-relaxed text-ink">
+              <span className="font-bold">Call us to register and arrange payment on</span>{" "}
               <a href={contact.phoneHref} className="font-bold text-grape underline underline-offset-2">
                 {contact.phone}
-              </a>{" "}
-              to complete your registration.
+              </a>.
             </p>
           ) : (
             <>
@@ -142,7 +140,7 @@ export function CandidateRegistration() {
       <div className="flex flex-1 flex-col gap-5 p-7 sm:p-9">
         <p className="text-[0.96rem] leading-relaxed text-ink-2">
           Candidate registration and CV upload happen together in one short form — fill in your
-          details, attach your CV (or tick that you need help building one) and complete your £30
+          details, attach your CV (or tick that you need help building one) and complete your
           Registration Pack in one go.
         </p>
 
@@ -150,7 +148,7 @@ export function CandidateRegistration() {
           {[
             "Your profile, availability and CV sent together",
             "Right-to-work check (passport, share code or certificate) before we put you forward",
-            "£30 refunded if we later find you don't have the right to work in the UK",
+            `${fees.candidateRegistration.price} refunded if we later find you don't have the right to work in the UK`,
             "No further fees at any time — £100 weekly expenses paid by the employer",
           ].map((item) => (
             <li key={item} className="flex items-start gap-2.5">
@@ -167,12 +165,13 @@ export function CandidateRegistration() {
         <dl className="mt-2 flex flex-col divide-y-2 divide-line rounded-3xl border-2 border-ink">
           <div className="flex items-start justify-between gap-4 px-5 py-4">
             <dt className="text-[0.9rem] leading-snug font-semibold text-ink-2">
-              Volunteer Parachute Candidate Registration
+              One-off Volunteer Parachute Candidate Registration
+              <span className="mt-1 block text-[0.78rem] text-ink-3">{fees.candidateRegistration.breakdown}</span>
             </dt>
             <dd className="shrink-0 text-right">
-              <span className="block font-display text-[1.5rem] leading-none font-extrabold">£30</span>
+              <span className="block font-display text-[1.5rem] leading-none font-extrabold">{fees.candidateRegistration.price}</span>
               <span className="mt-1 block text-[0.72rem] font-bold uppercase tracking-wider text-ink-3">
-                One-off
+                Incl. VAT
               </span>
             </dd>
           </div>
@@ -185,7 +184,7 @@ export function CandidateRegistration() {
 
         <div className="mt-auto pt-3">
           <Button href="/upload-cv" variant="zest" size="lg" full>
-            Upload CV &amp; register — £30
+            Upload CV &amp; register — {fees.candidateRegistration.price} incl. VAT
           </Button>
           <p className="mt-3 text-center text-[0.76rem] text-ink-3">
             Takes two minutes, then continues to our secure payment page.
@@ -205,28 +204,29 @@ export function EmployerRegistration({ paymentUrl }: { paymentUrl: string }) {
       title="Registering as an Employer"
       surface="bg-grape-soft"
       paymentUrl={paymentUrl}
-      payLabel="Continue to payment — £1,250"
+      payLabel={`Continue to payment — ${fees.employerSignOn.price} incl. VAT`}
       fees={[
         {
-          label: "Employer Registration (to include 1st Volunteer Parachute Candidate)",
-          price: "£1,250",
-          per: "One-off",
+          label: "One-off employer affiliation",
+          ...fees.employerAffiliation,
         },
         {
-          label: "Each additional or on-going Volunteer Parachute Candidate, payable by employer",
-          price: "£250",
-          per: "Per quarter",
+          label: "Candidate arrangement fee per quarter",
+          ...fees.quarterlyArrangement,
+        },
+        {
+          label: "Total due at sign-on",
+          price: fees.employerSignOn.price,
         },
       ]}
       notes={
         <div className="rounded-3xl bg-cream px-5 py-4 text-[0.86rem] leading-relaxed text-ink-2">
           <p>
-            <span className="font-bold text-ink">Plus:</span> the employer pays the Volunteer
-            Parachute member of staff £100 cash expenses, per week.
+            Sign-on covers your one-off affiliation and your first candidate’s first quarter.
+            The arrangement fee applies per quarter to each additional or continuing candidate.
           </p>
           <p className="mt-2">
-            Eliminating National Insurance, minimum wages, sick pay, etc., as a Parachute Candidate
-            is a voluntary worker.
+            You also pay each candidate £100 in weekly expenses directly.
           </p>
         </div>
       }

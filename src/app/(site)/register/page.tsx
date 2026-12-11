@@ -1,13 +1,15 @@
 import { CandidateRegistration, EmployerRegistration } from "@/components/forms/registration-form";
 import { Reveal } from "@/components/reveal";
 import { Container, Eyebrow, Pill } from "@/components/ui";
-import { contact, payments } from "@/lib/content";
+import { contact } from "@/lib/content";
+import { fees } from "@/lib/fees";
+import { employerCheckoutUrl } from "@/server/payments/links";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "Registration & fees",
   description:
-    "Register with The JobFather. Volunteer Parachute Candidates £30 one-off. Employers £1,250 one-off, including your first Volunteer Parachute Candidate.",
+    `Register with The JobFather. Job seekers pay ${fees.candidateRegistration.price} including VAT. Employer sign-on is ${fees.employerSignOn.price} including VAT and covers the first candidate’s first quarter.`,
   path: "/register",
 });
 
@@ -26,15 +28,15 @@ export default function RegisterPage() {
               <span className="text-zest">Get started.</span>
             </h1>
             <p className="mt-6 max-w-xl text-[1.05rem] leading-relaxed text-white/75">
-              Choose your side, fill in your details and continue to our secure payment page. Any
-              questions first? Ring us on{" "}
+              See what’s included in jobseeker registration or employer sign-on. Have a question?
+              Ring us on{" "}
               <a href={contact.phoneHref} className="font-bold text-white underline decoration-zest decoration-2 underline-offset-4">
                 {contact.phone}
               </a>
               .
             </p>
             <ul className="mt-7 flex flex-wrap gap-2">
-              {["Candidates £30 one-off", "Employers £1,250 one-off", "Secure online payment"].map((p) => (
+              {[`Jobseekers ${fees.candidateRegistration.price} incl. VAT`, `Employer sign-on ${fees.employerSignOn.price} incl. VAT`].map((p) => (
                 <li key={p}>
                   <Pill tone="light">{p}</Pill>
                 </li>
@@ -51,7 +53,7 @@ export default function RegisterPage() {
               <CandidateRegistration />
             </Reveal>
             <Reveal delay={90} className="h-full">
-              <EmployerRegistration paymentUrl={payments.employerRegistration} />
+              <EmployerRegistration paymentUrl={employerCheckoutUrl()} />
             </Reveal>
           </div>
         </Container>

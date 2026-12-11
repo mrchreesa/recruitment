@@ -3,6 +3,7 @@ import type { Db } from "@/server/db/client";
 import { stripeEvents } from "@/server/db/schema";
 import { findRegistrationForPayment, markPaid } from "@/server/admin/workflow";
 import type { AlertInput } from "@/server/notify/alert";
+import { previousEmployerLinkId } from "./links";
 import { verifyStripeSignature } from "./stripe-signature";
 
 type CheckoutSession = {
@@ -17,15 +18,16 @@ type CheckoutSession = {
 type RegistrationType = "candidate_registration" | "employer_registration";
 
 /**
- * Which Stripe Payment Link pays for which registration (live links in src/lib/content.ts). A
- * payment only counts for a registration of the type its link sells, so paying the £30 candidate
- * link can never mark an employer registration paid, whatever reference is put in the URL.
- * Override with STRIPE_CANDIDATE_LINK_ID / STRIPE_EMPLOYER_LINK_ID for test-mode links.
+ * A payment only counts for a registration of the type its link sells. Keep the previous employer
+ * link recognised so a payment started before the new price went live can still complete.
  */
 export function registrationPaymentLinks(env: Record<string, string | undefined> = process.env): Record<string, RegistrationType> {
   return {
-    [env.STRIPE_CANDIDATE_LINK_ID || "plink_1Ug1kNDIFudheP1LkmasxKkS"]: "candidate_registration", // £30 one-off
-    [env.STRIPE_EMPLOYER_LINK_ID || "plink_1Ug1kODIFudheP1LYHsIzrFU"]: "employer_registration", // £1,250 one-off
+    [env.STRIPE_CANDIDATE_LINK_ID || "plink_1Ug1kNDIFudheP1LkmasxKkS"]: "candidate_registration",
+    [previousEmployerLinkId]: "employer_registration",
+    ...(env.STRIPE_EMPLOYER_LINK_ID?.trim() && {
+      [env.STRIPE_EMPLOYER_LINK_ID.trim()]: "employer_registration",
+    }),
   };
 }
 
