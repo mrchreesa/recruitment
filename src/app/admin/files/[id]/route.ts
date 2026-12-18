@@ -28,12 +28,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     submissionId: file.submissionId,
     actorId: user.id,
     kind: "cv_viewed",
-    data: { fileId: file.id, download },
+    data: { fileId: file.id, download, isCv: file.isCv },
   });
 
-  const isPdf = blob.blob.contentType === "application/pdf";
+  const previewable = ["application/pdf", "image/jpeg", "image/png", "text/plain"].includes(blob.blob.contentType);
   const safeName = file.originalName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "cv";
-  const disposition = isPdf && !download ? "inline" : "attachment";
+  const disposition = previewable && !download ? "inline" : "attachment";
 
   return new Response(blob.stream, {
     headers: {
@@ -42,7 +42,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       // A CV is shown inside our own page only, and can't run anything.
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'",
     },
   });
 }

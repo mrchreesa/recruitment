@@ -14,7 +14,7 @@ function adminCsp(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://vercel.com/api/blob/${dev ? " ws: wss:" : ""}`,
     "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

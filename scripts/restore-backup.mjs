@@ -73,6 +73,7 @@ try {
   await insert("users", t.users);
   await insert("submissions", keep);
   await insert("files", t.files.filter((f) => keepIds.has(f.submissionId)));
+  await insert("record_notes", (t.recordNotes ?? []).filter((r) => keepIds.has(r.submissionId)));
   await insert("notes", t.notes.filter((r) => keepIds.has(r.submissionId)));
   await insert(
     "placements",

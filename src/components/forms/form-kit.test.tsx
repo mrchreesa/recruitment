@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/submit", () => ({ submitForm: vi.fn() }));
-vi.mock("@vercel/blob/client", () => ({ upload: vi.fn() }));
+vi.mock("@vercel/blob/client", () => ({ uploadPresigned: vi.fn() }));
 
 const { ChipGroup, SubmitProblem } = await import("./form-kit");
 

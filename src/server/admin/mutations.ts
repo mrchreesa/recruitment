@@ -1,19 +1,16 @@
 import "server-only";
+import { isCandidateType, isEmployerType, type NoteSection } from "@/lib/admin/record-notes";
 import { hashPassword } from "better-auth/crypto";
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { CLOSE_REASONS, MANUAL_STATUSES, USER_ROLES, type CloseReason, type UserRole } from "@/lib/admin/constants";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 import type { Db } from "@/server/db/client";
-import { accounts, activity, notes, sessions, submissions, users } from "@/server/db/schema";
+import { accounts, activity, notes, recordNotes, sessions, submissions, users } from "@/server/db/schema";
 
 /** A refusal the person can act on; its message is shown to them as-is. */
 export class AdminError extends Error {}
 
 export type Actor = { id: string; role: UserRole };
-
-
-/** Notes can be corrected by their author for this long, then they're permanent. */
-export const NOTE_EDIT_WINDOW_MS = 15 * 60_000;
 
 export async function touch(tx: Pick<Db, "update">, id: string, now: Date) {
   await tx.update(submissions).set({ updatedAt: now, lastActivityAt: now }).where(eq(submissions.id, id));
@@ -114,13 +111,37 @@ export async function addNote(db: Db, actor: Actor, id: string, body: string, no
 
 export async function editNote(db: Db, actor: Actor, noteId: string, body: string, now: Date = new Date()) {
   const text = cleanNote(body);
-  const [note] = await db.select().from(notes).where(eq(notes.id, noteId));
-  if (!note) throw new AdminError("That note no longer exists.");
-  if (note.authorId !== actor.id) throw new AdminError("You can only edit your own notes.");
-  if (now.getTime() - note.createdAt.getTime() > NOTE_EDIT_WINDOW_MS) {
-    throw new AdminError("Notes can only be edited for 15 minutes after writing them.");
-  }
-  await db.update(notes).set({ body: text, editedAt: now }).where(eq(notes.id, noteId));
+  await db.transaction(async (tx) => {
+    const [note] = await tx.select().from(notes).where(eq(notes.id, noteId)).for("update");
+    if (!note) throw new AdminError("That note no longer exists.");
+    if (text === note.body) return;
+    await tx.update(notes).set({ body: text, editedAt: now }).where(eq(notes.id, noteId));
+    await tx.insert(activity).values({
+      submissionId: note.submissionId, actorId: actor.id, kind: "note_edited", data: { noteId }, createdAt: now,
+    });
+    await touch(tx, note.submissionId, now);
+  });
+}
+
+export async function saveRecordNote(db: Db, actor: Actor, id: string, section: NoteSection, body: string, previous: string) {
+  if (typeof body !== "string" || body.length > 5000) throw new AdminError("Notes can be up to 5,000 characters.");
+  const text = body.trim();
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select({ type: submissions.type })
+      .from(submissions).where(eq(submissions.id, id)).for("update");
+    if (!row) throw new AdminError("That submission no longer exists.");
+    const allowed = isCandidateType(row.type)
+      ? section === "rightToWork" || (section === "support" && actor.role === "admin")
+      : isEmployerType(row.type) && section === "expectations";
+    if (!allowed) throw new AdminError("You cannot edit this section.");
+    const [current] = await tx.select({ body: recordNotes[section] }).from(recordNotes).where(eq(recordNotes.submissionId, id));
+    if ((current?.body ?? "") !== previous) throw new AdminError("This note has changed. Copy your draft and refresh before editing again.");
+    if (text === previous) return;
+    await tx.insert(recordNotes).values({ submissionId: id, [section]: text })
+      .onConflictDoUpdate({ target: recordNotes.submissionId, set: { [section]: text } });
+    await tx.insert(activity).values({ submissionId: id, actorId: actor.id, kind: "section_updated", data: { section } });
+    await touch(tx, id, new Date());
+  });
 }
 
 /* ------------------------------------------------------------------ */

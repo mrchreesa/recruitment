@@ -13,7 +13,7 @@ import {
 } from "@/app/admin/actions";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 import { CLOSE_REASONS, MANUAL_STATUSES, type CloseReason } from "@/lib/admin/constants";
-import { cx } from "@/components/ui";
+import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { CLOSE_REASON_LABEL, STATUS_LABEL } from "./labels";
 
 const MANUAL: readonly SubmissionStatus[] = MANUAL_STATUSES;
@@ -43,19 +43,39 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** "2026-12-01T09:30" in the viewer's local time, for a datetime-local input. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const UK = "Europe/London";
 
 function tomorrowAt10(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + (d.getDay() === 6 ? 2 : 1)); // skip Sunday
+  const d = toZonedTime(new Date(), UK);
+  d.setDate(d.getDate() + (d.getDay() === 6 ? 2 : 1));
   d.setHours(10, 0, 0, 0);
-  return d.toISOString();
+  return fromZonedTime(d, UK).toISOString();
+}
+
+function FollowUp({ id, at }: { id: string; at: string | null }) {
+  const [pending, run] = useAction();
+  const initial = at ? formatInTimeZone(at, UK, "yyyy-MM-dd'T'HH:mm") : "";
+  const [time, setTime] = useState(initial);
+  return (
+    <form className="flex flex-wrap items-end gap-2 sm:col-span-2" onSubmit={(event) => {
+      event.preventDefault();
+      if (initial === time || pending) return;
+      const date = time ? fromZonedTime(time, UK) : null;
+      if (date && formatInTimeZone(date, UK, "yyyy-MM-dd'T'HH:mm") !== time) {
+        return void toast.error("Choose a valid UK time.");
+      }
+      run(() => setFollowUpAction(id, date?.toISOString() ?? null), time ? "Follow-up saved" : "Follow-up cleared");
+    }}>
+      <Field label="Follow up (UK time)">
+        <input id="record-follow-up" type="datetime-local" className={control} value={time}
+          onChange={(e) => setTime(e.target.value)} disabled={pending} />
+      </Field>
+      <button type="submit" disabled={initial === time || pending}
+        className="rounded-full bg-ink px-4 py-2 text-xs font-bold text-white disabled:opacity-40">
+        {pending ? "Saving…" : "Save follow-up"}
+      </button>
+    </form>
+  );
 }
 
 export function RecordControls({
@@ -99,7 +119,7 @@ export function RecordControls({
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Status">
         <select id="record-status"
           value={closing ? "closed" : status}
@@ -138,23 +158,10 @@ export function RecordControls({
         </select>
       </Field>
 
-      <Field label="Follow up">
-        <input
-          id="record-follow-up"
-          type="datetime-local"
-          defaultValue={toLocalInput(followUpAt)}
-          key={followUpAt ?? "none"}
-          disabled={pending}
-          onBlur={(e) => {
-            const value = e.target.value ? new Date(e.target.value).toISOString() : null;
-            if (value !== followUpAt) run(() => setFollowUpAction(id, value), value ? "Follow-up set" : "Follow-up cleared");
-          }}
-          className={control}
-        />
-      </Field>
+      <FollowUp key={followUpAt ?? "none"} id={id} at={followUpAt} />
 
       {closing && (
-        <div className="flex flex-wrap items-end gap-2 sm:col-span-3">
+        <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
           <Field label="Why is it closed?">
             <select value={reason} onChange={(e) => setReason(e.target.value as CloseReason)} className={control}>
               {CLOSE_REASONS.map((r) => (
@@ -181,7 +188,7 @@ export function RecordControls({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 sm:col-span-3">
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
         {assigneeId !== meId && (
           <button type="button" disabled={pending} onClick={() => run(() => assignAction(id, meId), "Assigned to you", () => assignAction(id, assigneeId))} className={quick}>
             Assign to me
@@ -255,7 +262,7 @@ export function NoteComposer({ id }: { id: string }) {
   );
 }
 
-export function EditableNote({ noteId, body, canEdit }: { noteId: string; body: string; canEdit: boolean }) {
+export function EditableNote({ noteId, body }: { noteId: string; body: string }) {
   const [pending, run] = useAction();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(body);
@@ -263,17 +270,17 @@ export function EditableNote({ noteId, body, canEdit }: { noteId: string; body: 
     return (
       <div className="group/note">
         <p className="text-[0.88rem] leading-relaxed whitespace-pre-wrap">{body}</p>
-        {canEdit && (
-          <button type="button" onClick={() => setEditing(true)} className="mt-1 text-[0.72rem] font-semibold text-grape opacity-70 hover:opacity-100">
-            Edit
-          </button>
-        )}
+        <button type="button" onClick={() => { setDraft(body); setEditing(true); }} className="mt-2 text-xs font-bold text-grape underline underline-offset-2">
+          Edit note
+        </button>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-2">
       <textarea
+        aria-label="Edit note"
+        disabled={pending}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={3}
@@ -299,23 +306,5 @@ export function EditableNote({ noteId, body, canEdit }: { noteId: string; body: 
         </button>
       </div>
     </div>
-  );
-}
-
-export function CvPreview({ fileId }: { fileId: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen((o) => !o)} className={cx(quick, open && "border-ink text-ink")}>
-        {open ? "Hide preview" : "Preview"}
-      </button>
-      {open && (
-        <iframe
-          title="CV preview"
-          src={`/admin/files/${fileId}`}
-          className="mt-3 h-[70vh] w-full basis-full rounded-xl border border-line bg-white"
-        />
-      )}
-    </>
   );
 }

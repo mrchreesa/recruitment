@@ -11,11 +11,11 @@ import { CLOSE_REASON_LABEL, MATCH_STAGE_LABEL, STATUS_LABEL } from "./labels";
 import { HiredNudge, MatchPicker, MatchStageSelect, RemoveMatch } from "./matching-controls";
 import type { CandidateCheck, CloseReason, MatchStage } from "@/lib/admin/constants";
 import { CHECK_LABEL, candidateReadiness } from "@/lib/admin/readiness";
-import { CvPreview, EditableNote, NoteComposer, RecordControls } from "./record-controls";
+import { AddDocument, OriginalFile, SectionNote } from "./record-sections";
+import { noteSections } from "@/lib/admin/record-notes";
+import { EditableNote, NoteComposer, RecordControls } from "./record-controls";
 import { CandidateChecklist, EraseDialog, PlacementForm, RemovePlacement } from "./workflow-controls";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
-
-const NOTE_EDIT_WINDOW_MS = 15 * 60_000;
 
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -54,8 +54,14 @@ function describe(event: Event, people: Map<string, string>, records: Map<string
       return d.to ? `${who} assigned it to ${people.get(d.to as string) ?? "a former team member"}` : `${who} unassigned it`;
     case "follow_up_set":
       return d.at ? `${who} set a follow-up for ${when(new Date(d.at as string))}` : `${who} cleared the follow-up`;
+    case "note_edited":
+      return `${who} edited a note`;
+    case "section_updated":
+      return `${who} updated ${noteSections[d.section as keyof typeof noteSections].title.toLowerCase()}`;
+    case "document_added":
+      return `${who} added a ${d.isCv ? "CV" : "document"}`;
     case "cv_viewed":
-      return d.download ? `${who} downloaded the CV` : `${who} opened the CV`;
+      return `${who} ${d.download ? "downloaded" : "opened"} the ${d.isCv === false ? "document" : "CV"}`;
     case "placement_added":
       return `${who} added a placement starting ${when(new Date(`${d.startDate as string}T12:00:00Z`)).split(",")[0]}`;
     case "placement_removed":
@@ -116,7 +122,7 @@ export function DetailPanel({
     records.set(m.candidateId, m.candidateName);
     records.set(m.employerId, m.employerName ?? m.employerContact);
   }
-  const { submission: s, files, notes, events, related } = detail;
+  const { submission: s, files, notes, events, related, sectionNotes } = detail;
   const isCandidate = PLACEABLE.has(s.type);
   const readiness = isCandidate ? candidateReadiness(s) : null;
   const peopleById = new Map(people.map((p) => [p.id, p.name]));
@@ -129,7 +135,7 @@ export function DetailPanel({
   const answers = orderedFields.map((field) => ({ field, label: s.labels[field], value: (s.payload as Record<string, unknown>)[field] }));
 
   return (
-    <article aria-labelledby="detail-name" className="flex min-h-full flex-col bg-white">
+    <article key={s.id} aria-labelledby="detail-name" className="flex min-h-full flex-col bg-white">
       <header className="sticky top-0 z-10 border-b border-line bg-white/95 px-5 pt-4 pb-4 backdrop-blur md:px-7">
         <div className="flex items-start gap-3">
           <Link href={closeHref} scroll={false} className="-ml-1 rounded-full p-1.5 text-ink-3 hover:bg-cream hover:text-ink" aria-label="Close">
@@ -205,11 +211,53 @@ export function DetailPanel({
             submissionId={s.id}
             type={s.type}
             status={s.status}
-            hasCvFile={files.length > 0}
+            hasCvFile={files.some((file) => file.isCv)}
             cvReceivedAt={s.cvReceivedAt ? s.cvReceivedAt.toISOString() : null}
             paidAt={s.paidAt ? s.paidAt.toISOString() : null}
             rightToWorkAt={s.rightToWorkAt ? s.rightToWorkAt.toISOString() : null}
           />
+        </Section>
+      )}
+
+      {(isCandidate || EMPLOYERS.has(s.type)) && (
+        <Section title={isCandidate ? "CV & documents" : "Documents"} aside={
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {isCandidate && <AddDocument id={s.id} isCv />}
+            <AddDocument id={s.id} isCv={false} />
+          </div>
+        }>
+          {isCandidate && !files.some((file) => file.isCv) && (
+            <p className="mb-2 text-sm text-ink-3">
+              {s.payload.noCv ? "No CV on file. They asked for help building one." : "No CV on file yet."}
+            </p>
+          )}
+          {files.length > 0 && (
+            <ul className="mb-3 grid gap-2">
+              {[...files].sort((a, b) => Number(b.isCv) - Number(a.isCv) || b.createdAt.getTime() - a.createdAt.getTime()).map((f) => (
+                <OriginalFile
+                  key={f.id} id={f.id} name={f.originalName} type={f.contentType}
+                  description={[f.isCv ? "CV" : "Document", fileSize(f.sizeBytes), exact(f.createdAt)].filter(Boolean).join(" · ")}
+                />
+              ))}
+            </ul>
+          )}
+          <p className="text-xs leading-relaxed text-ink-3">Private originals · PDF, Word, RTF, TXT, JPG or PNG · Up to 10 MB each</p>
+        </Section>
+      )}
+
+      {isCandidate && (
+        <Section title={noteSections.rightToWork.title}>
+          <SectionNote id={s.id} section="rightToWork" value={sectionNotes.rightToWork} />
+        </Section>
+      )}
+      {isCandidate && sectionNotes.support !== null && (
+        <Section title={noteSections.support.title}>
+          <SectionNote id={s.id} section="support" value={sectionNotes.support} />
+        </Section>
+      )}
+      {EMPLOYERS.has(s.type) && (
+        <Section title={noteSections.expectations.title}>
+          <SectionNote id={s.id} section="expectations" value={sectionNotes.expectations} />
         </Section>
       )}
 
@@ -238,31 +286,6 @@ export function DetailPanel({
           </p>
         )}
       </Section>
-
-      {(files.length > 0 || isCandidate) && (
-        <Section title="CV">
-          {files.length === 0 ? (
-            <p className="text-[0.86rem] text-ink-3">
-              {(s.payload as Record<string, unknown>).noCv ? "No CV yet — they asked for help building one." : "No CV uploaded."}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {files.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.88rem] font-semibold">{f.originalName}</span>
-                    <span className="text-[0.74rem] text-ink-3">{fileSize(f.sizeBytes)}</span>
-                  </span>
-                  {f.contentType === "application/pdf" && <CvPreview fileId={f.id} />}
-                  <a href={`/admin/files/${f.id}?download=1`} className="rounded-full border border-line bg-white px-3 py-1 text-[0.76rem] font-semibold text-ink-2 hover:border-ink hover:text-ink">
-                    Download
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      )}
 
       {(PLACEABLE.has(s.type) && s.status !== "awaiting_payment") || placements.length > 0 ? (
         <Section title={PLACEABLE.has(s.type) ? `Placements${placements.length ? ` (${placements.length})` : ""}` : `People placed here (${placements.length})`}>
@@ -399,7 +422,6 @@ export function DetailPanel({
                     <EditableNote
                       noteId={note.id}
                       body={note.body}
-                      canEdit={note.authorId === meId && now.getTime() - note.createdAt.getTime() < NOTE_EDIT_WINDOW_MS}
                     />
                   </div>
                 ) : (

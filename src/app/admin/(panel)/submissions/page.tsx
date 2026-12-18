@@ -31,7 +31,7 @@ export default async function SubmissionsPage({ searchParams }: Props) {
   const [list, people, detail, savedViews] = await Promise.all([
     listSubmissions(db, filters, me.id, now),
     listAssignees(db),
-    filters.id ? getSubmissionDetail(db, filters.id) : Promise.resolve(null),
+    filters.id ? getSubmissionDetail(db, filters.id, me) : Promise.resolve(null),
     listSavedViews(db, me.id),
   ]);
   const viewQuery = normaliseInboxQuery(serializeInbox("", filters));

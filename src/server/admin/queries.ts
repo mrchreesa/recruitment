@@ -1,12 +1,13 @@
 import "server-only";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import type { Actor } from "./mutations";
 import { alias } from "drizzle-orm/pg-core";
 import type { InboxFilters } from "@/lib/admin/search-params";
 import { SUBMISSION_TYPES, type SubmissionType } from "@/lib/forms/definitions";
 import { normalisePhone } from "@/lib/forms/phone";
 import type { Db } from "@/server/db/client";
-import { activity, files, notes, submissions, users } from "@/server/db/schema";
+import { activity, files, notes, recordNotes, submissions, users } from "@/server/db/schema";
 
 export const PAGE_SIZE = 50;
 
@@ -66,7 +67,7 @@ export function filterConditions(f: InboxFilters, meId: string, now: Date): SQL[
   if (f.to) where.push(lt(submissions.createdAt, new Date(f.to.getTime() + 86_400_000)));
   if (f.location) where.push(eq(submissions.location, f.location));
   if (f.sector) where.push(eq(submissions.sector, f.sector));
-  if (f.cv) where.push(sql`exists (select 1 from ${files} where ${files.submissionId} = ${submissions.id})`);
+  if (f.cv) where.push(sql`exists (select 1 from ${files} where ${files.submissionId} = ${submissions.id} and ${files.isCv})`);
   if (f.due) where.push(and(isNotNull(submissions.followUpAt), lte(submissions.followUpAt, endOfTodayUk(now)))!);
   return where;
 }
@@ -112,7 +113,7 @@ export async function listSubmissions(db: Db, f: InboxFilters, meId: string, now
         reason: sql<string | null>`${submissions.payload}->>'reason'`,
         topic: sql<string | null>`${submissions.payload}->>'topic'`,
         message: sql<string | null>`left(${submissions.payload}->>'message', 140)`,
-        hasCv: sql<boolean>`exists(select 1 from ${files} where ${files.submissionId} = ${submissions.id})`,
+        hasCv: sql<boolean>`exists(select 1 from ${files} where ${files.submissionId} = ${submissions.id} and ${files.isCv})`,
       })
       .from(submissions)
       .leftJoin(users, eq(users.id, submissions.assigneeId))
@@ -152,7 +153,7 @@ export async function inboxCounts(db: Db, meId: string, now: Date = new Date()) 
 
 export type SubmissionDetail = NonNullable<Awaited<ReturnType<typeof getSubmissionDetail>>>;
 
-export async function getSubmissionDetail(db: Db, id: string) {
+export async function getSubmissionDetail(db: Db, id: string, viewer?: Actor) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [submission] = await db
     .select({ s: submissions, assigneeName: users.name })
@@ -165,7 +166,13 @@ export async function getSubmissionDetail(db: Db, id: string) {
   const author = alias(users, "author");
   const actor = alias(users, "actor");
 
-  const [fileRows, noteRows, events, related] = await Promise.all([
+  const includeSupport = viewer?.role === "admin";
+  const [sections, fileRows, noteRows, events, related] = await Promise.all([
+    db.select({
+      rightToWork: recordNotes.rightToWork,
+      expectations: recordNotes.expectations,
+      support: includeSupport ? recordNotes.support : sql<null>`null`,
+    }).from(recordNotes).where(eq(recordNotes.submissionId, id)),
     db.select().from(files).where(eq(files.submissionId, id)).orderBy(asc(files.createdAt)),
     db
       .select({
@@ -201,7 +208,16 @@ export async function getSubmissionDetail(db: Db, id: string) {
       .limit(20),
   ]);
 
-  return { submission: s, assigneeName: submission.assigneeName, files: fileRows, notes: noteRows, events, related };
+  return {
+    sectionNotes: {
+      rightToWork: sections[0]?.rightToWork ?? "",
+      expectations: sections[0]?.expectations ?? "",
+      support: includeSupport ? sections[0]?.support ?? "" : null,
+    },
+    submission: s, assigneeName: submission.assigneeName, files: fileRows, notes: noteRows,
+    events: includeSupport ? events : events.filter((event) => event.kind !== "section_updated" || event.data.section !== "support"),
+    related,
+  };
 }
 
 export async function listTeam(db: Db) {

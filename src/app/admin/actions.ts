@@ -1,6 +1,9 @@
 "use server";
 
-import { del } from "@vercel/blob";
+import { del, head } from "@vercel/blob";
+import { adminPath } from "@/lib/admin/documents";
+import type { NoteSection } from "@/lib/admin/record-notes";
+import { attachDocument } from "@/server/admin/documents";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
@@ -53,6 +56,20 @@ export async function addNoteAction(id: string, body: string) {
 export async function editNoteAction(noteId: string, body: string) {
   const me = await requireUser();
   return run((db) => m.editNote(db, me, noteId, body));
+}
+
+export async function saveRecordNoteAction(id: string, section: NoteSection, body: string, previous: string) {
+  const me = await requireUser();
+  return run((db) => m.saveRecordNote(db, me, id, section, body, previous));
+}
+
+export async function saveDocumentAction(id: string, pathname: string, fileName: string) {
+  const me = await requireUser();
+  return run(async (db) => {
+    if (adminPath(pathname)?.[1] !== id) throw new m.AdminError("Invalid upload.");
+    const blob = await head(pathname);
+    await attachDocument(db, me, id, fileName, blob);
+  });
 }
 
 export async function inviteUserAction(input: { email: string; name: string; role: UserRole; password: string }) {
@@ -126,7 +143,7 @@ export async function eraseAction(input: { primaryId: string; ids: string[]; con
 export async function backupNowAction() {
   await requireAdmin();
   return run(async (db) => {
-    if (!blobConfigured()) throw new m.AdminError("Backups need Blob storage — add BLOB_READ_WRITE_TOKEN first.");
+    if (!blobConfigured()) throw new m.AdminError("Backups need Blob storage — connect the private store first.");
     return (await runBackup(db)).pathname;
   });
 }

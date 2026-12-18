@@ -118,6 +118,9 @@ export const activityKind = pgEnum("activity_kind", [
   "user_invited",
   "user_removed",
   "signed_in",
+  "note_edited",
+  "section_updated",
+  "document_added",
 ]);
 
 /*
@@ -203,11 +206,20 @@ export const submissions = pgTable(
   ],
 );
 
+// Kept separate from the original answers, inbox searches and CSV exports.
+export const recordNotes = pgTable("record_notes", {
+  submissionId: uuid("submission_id").primaryKey().references(() => submissions.id, { onDelete: "cascade" }),
+  rightToWork: text("right_to_work").notNull().default(""),
+  support: text("support").notNull().default(""),
+  expectations: text("expectations").notNull().default(""),
+});
+
 export const files = pgTable("files", {
   id: uuid("id").primaryKey().defaultRandom(),
   submissionId: uuid("submission_id")
     .notNull()
     .references(() => submissions.id, { onDelete: "cascade" }),
+  isCv: boolean("is_cv").notNull().default(true),
   blobPathname: text("blob_pathname").notNull().unique(),
   originalName: text("original_name").notNull(),
   contentType: text("content_type"),

@@ -19,7 +19,7 @@ export default async function BackupsPage() {
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">Backups</h1>
           <p className="mt-1 max-w-xl text-[0.88rem] text-ink-3">
-            A full copy of submissions, notes, placements and history is saved every Sunday at 2am, and the last {BACKUPS_KEPT} are kept. CVs stay in file
+            A full copy of submissions, notes, placements and history is saved every Sunday at 2am, and the last {BACKUPS_KEPT} are kept. Original documents stay in file
             storage and aren&rsquo;t copied. Restoring uses <code className="text-[0.8rem]">scripts/restore-backup.mjs</code>, which leaves out anyone who
             has been erased.
           </p>
@@ -29,7 +29,7 @@ export default async function BackupsPage() {
 
       {!configured ? (
         <p className="rounded-2xl border border-butter bg-butter-soft px-4 py-3 text-[0.86rem]">
-          Backups need the private Blob store. Connect it in Vercel (it sets <code>BLOB_READ_WRITE_TOKEN</code>) and they&rsquo;ll start on the next Sunday.
+          Backups need the private Blob store. Connect it in Vercel and they&rsquo;ll start on the next Sunday.
         </p>
       ) : backups === null ? (
         <p className="rounded-2xl border border-coral/40 bg-coral-soft px-4 py-3 text-[0.86rem]">Couldn&rsquo;t reach file storage just now. Try again in a minute.</p>

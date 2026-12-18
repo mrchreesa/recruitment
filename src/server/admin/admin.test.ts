@@ -9,6 +9,8 @@ import { accounts, activity, files, notes, sessions, submissions, users } from "
 import { createSubmission } from "@/server/submissions/create";
 import { createTestDb } from "@/test/db";
 import { AdminError, addNote, assign, editNote, inviteUser, setDisabled, setFollowUp, setRole, setStatus, setUserPassword } from "./mutations";
+import { attachDocument } from "./documents";
+import { saveRecordNote } from "./mutations";
 import { markPaid } from "./workflow";
 import { endOfTodayUk, getSubmissionDetail, inboxCounts, listSubmissions } from "./queries";
 
@@ -152,13 +154,59 @@ describe("record changes", () => {
     await expect(setStatus(db, staff, reg.id, "placed")).rejects.toBeInstanceOf(AdminError);
   });
 
-  it("lets authors fix a note for 15 minutes, nobody else", async () => {
+  it("allows a team member to correct an older note and reschedule a call", async () => {
     const { id } = await seed("job_seeker", seeker("Amara Bello"));
-    const noteId = await addNote(db, staff, id, "Calld", now);
-    await editNote(db, staff, noteId, "Called", new Date(now.getTime() + 14 * 60_000));
-    await expect(editNote(db, admin, noteId, "x", now)).rejects.toThrow("only edit your own");
-    await expect(editNote(db, staff, noteId, "x", new Date(now.getTime() + 16 * 60_000))).rejects.toThrow("15 minutes");
-    await expect(addNote(db, staff, id, "   ")).rejects.toThrow("Write something first.");
+    const noteId = await addNote(db, staff, id, "Call at 10", now);
+    const later = new Date(now.getTime() + 86_400_000);
+    await editNote(db, admin, noteId, "Call at noon", later);
+    await setFollowUp(db, staff, id, now);
+    await setFollowUp(db, staff, id, new Date("2026-11-27T12:00:00Z"));
+    const record = await getSubmissionDetail(db, id);
+    expect(record?.notes[0]).toMatchObject({ body: "Call at noon", editedAt: later, authorId: staff.id });
+    expect(record?.events.find(e => e.kind === "note_edited")?.actorName).toBe("Ada Admin");
+    expect(record?.submission.followUpAt?.getUTCHours()).toBe(12);
+    await expect(editNote(db, staff, noteId, "   ")).rejects.toThrow("Write something first.");
+  });
+
+  it("keeps private support out of shared notes, answers and activity and checks access on read and write", async () => {
+    const { id } = await seed("candidate_registration", candidateReg("Demo"));
+    await saveRecordNote(db, staff, id, "rightToWork", "Awaiting passport", "");
+    await saveRecordNote(db, admin, id, "support", "Private adjustment", "");
+    const normal = await getSubmissionDetail(db, id, staff);
+    expect(normal?.sectionNotes).toMatchObject({ rightToWork: "Awaiting passport", support: null });
+    expect(normal?.submission.rightToWorkAt).toBeNull();
+    expect(JSON.stringify(normal)).not.toContain("Private adjustment");
+    await expect(saveRecordNote(db, staff, id, "support", "Change", "Private adjustment")).rejects.toThrow("cannot edit");
+    await expect(saveRecordNote(db, admin, id, "expectations", "No", "")).rejects.toThrow("cannot edit");
+    await assign(db, admin, id, staff.id);
+    expect((await getSubmissionDetail(db, id, staff))?.sectionNotes.support).toBeNull();
+    expect((await getSubmissionDetail(db, id, admin))?.sectionNotes.support).toBe("Private adjustment");
+    await saveRecordNote(db, admin, id, "support", "", "Private adjustment");
+    expect((await getSubmissionDetail(db, id, admin))?.sectionNotes.support).toBe("");
+  });
+
+  it("saves employer expectations separately and refuses stale changes", async () => {
+    const { id } = await seed("employer_registration", { company: "Demo", name: "Test", phone: "07700 900123", email: "test@example.com" });
+    await saveRecordNote(db, staff, id, "expectations", "Fixed hours", "");
+    await expect(saveRecordNote(db, admin, id, "expectations", "Other", "")).rejects.toThrow("changed");
+    await expect(saveRecordNote(db, admin, id, "support", "No", "")).rejects.toThrow("cannot edit");
+    expect((await getSubmissionDetail(db, id, staff))?.sectionNotes.expectations).toBe("Fixed hours");
+  });
+
+  it("keeps supporting scans separate from CVs, and rejects misfiled originals", async () => {
+    const { id } = await seed("job_seeker", seeker("Demo"));
+    const scan = { pathname: `cv/admin/${id}/document/${crypto.randomUUID()}.png`, size: 3402, contentType: "image/png" };
+    await attachDocument(db, staff, id, "Original.png", scan);
+    const withCV = () => listSubmissions(db, filters({ cv: true }), staff.id, now);
+    expect((await withCV()).total).toBe(0);
+    expect((await getSubmissionDetail(db, id))?.submission.cvReceivedAt).toBeNull();
+    await expect(attachDocument(db, staff, id, "Original.png", scan)).rejects.toThrow("already");
+    await expect(attachDocument(db, staff, crypto.randomUUID(), "Original.png", scan)).rejects.toThrow("belong");
+    const cv = { pathname: `cv/admin/${id}/cv/${crypto.randomUUID()}.pdf`, size: 4552, contentType: "application/pdf" };
+    await expect(attachDocument(db, staff, id, "Demo.pdf", { ...cv, size: 12_000_000 })).rejects.toThrow("10 MB");
+    await attachDocument(db, staff, id, "Demo.pdf", cv);
+    expect((await withCV()).total).toBe(1);
+    expect((await getSubmissionDetail(db, id))?.files).toHaveLength(2);
   });
 
   it("finds other submissions from the same person by email or phone", async () => {

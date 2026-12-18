@@ -1,7 +1,7 @@
 "use client";
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import {
   createContext,
   useActionState,
@@ -271,7 +271,7 @@ export function FileDrop({
     setState({ kind: "uploading", name: f.name, size: kb(f.size), pct: 0 });
     setBusy(true);
     try {
-      const blob = await upload(cvBlobPath(f.name), f, {
+      const blob = await uploadPresigned(cvBlobPath(crypto.randomUUID() + "." + f.name.split(".").pop()), f, {
         access: "private",
         handleUploadUrl: "/api/uploads/cv",
         contentType: f.type || undefined,
