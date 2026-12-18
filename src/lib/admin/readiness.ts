@@ -3,7 +3,7 @@ import type { SubmissionStatus } from "@/lib/forms/definitions";
 
 export const CHECK_LABEL: Record<CandidateCheck, string> = {
   cv: "CV received",
-  paid: "£30 registration fee paid",
+  paid: "Registration fee settled",
   right_to_work: "Right to work in the UK verified",
 };
 

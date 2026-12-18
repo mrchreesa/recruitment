@@ -61,7 +61,7 @@ function describe(event: Event, people: Map<string, string>, records: Map<string
     case "document_added":
       return `${who} added a ${d.isCv ? "CV" : "document"}`;
     case "cv_viewed":
-      return `${who} ${d.download ? "downloaded" : "opened"} the ${d.isCv === false ? "document" : "CV"}`;
+      return `${who} ${d.download ? "requested a download of" : "opened"} the ${d.isCv === false ? "document" : "CV"}`;
     case "placement_added":
       return `${who} added a placement starting ${when(new Date(`${d.startDate as string}T12:00:00Z`)).split(",")[0]}`;
     case "placement_removed":

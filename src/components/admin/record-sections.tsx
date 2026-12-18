@@ -110,7 +110,7 @@ export function OriginalFile({ id, name, description, type }: { id: string; name
         {canPreview && <button type="button" className={action} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Hide preview" : "Preview"}
         </button>}
-        <a href={href + "?download=1"} className="rounded-full bg-ink px-4 py-2 text-[0.8rem] font-bold text-white hover:bg-grape">Download original</a>
+        <a href={href + "?download=1"} download={name} className="rounded-full bg-ink px-4 py-2 text-[0.8rem] font-bold text-white hover:bg-grape">Download original</a>
       </div>
       {open && <iframe title={`Preview of ${name}`} src={href + "#view=FitH"} className="mt-3 h-[65vh] w-full rounded-xl border border-line bg-white" />}
     </li>
