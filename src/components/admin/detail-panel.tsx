@@ -6,6 +6,8 @@ import type { PlacementRow } from "@/server/admin/views";
 import type { MatchRow } from "@/server/admin/matching";
 import { cx } from "@/components/ui";
 import { ago, exact, fileSize, when } from "./format";
+import { CategoryEditor } from "./work-categories";
+import { candidateCategories } from "@/lib/work-categories";
 import { StatusPill } from "./inbox-list";
 import { CLOSE_REASON_LABEL, MATCH_STAGE_LABEL, STATUS_LABEL } from "./labels";
 import { HiredNudge, MatchPicker, MatchStageSelect, RemoveMatch } from "./matching-controls";
@@ -81,6 +83,8 @@ function describe(event: Event, people: Map<string, string>, records: Map<string
       return d.candidateId
         ? `${who} took ${records.get(d.candidateId as string) ?? "a candidate"} off the shortlist`
         : `${who} took them off ${records.get(d.employerId as string) ?? "an employer"}'s shortlist`;
+    case "categories_updated":
+      return `${who} updated work categories`;
     case "check_updated": {
       const label = CHECK_LABEL[d.check as CandidateCheck] ?? String(d.check ?? "check");
       return `${who} ${d.checked ? "ticked" : "unticked"} "${label}"`;
@@ -190,6 +194,12 @@ export function DetailPanel({
           meId={meId}
         />
       </div>
+
+      {isCandidate && (
+        <Section title="Work they would trial">
+          <CategoryEditor key={s.id + ":" + candidateCategories(s).join()} id={s.id} saved={candidateCategories(s)} />
+        </Section>
+      )}
 
       {isCandidate && readiness && (
         <Section

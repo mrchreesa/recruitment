@@ -42,7 +42,7 @@ function NavLink({ href, active, label, count, tone = "zest" }: { href: string; 
 function filterKey(query: string): string {
   const p = new URLSearchParams(query);
   const isDefault = (k: string, v: string) =>
-    !v.trim() || k === "id" || k === "page" || (k === "view" && v === "all") || (k === "sort" && v === "newest") || ((k === "due" || k === "cv") && v === "false");
+    !v.trim() || k === "id" || k === "page" || (k === "view" && v === "all") || (k === "sort" && v === "newest") || ((k === "due" || k === "cv" || k === "ready") && v === "false");
   return [...p.entries()]
     .filter(([k, v]) => !isDefault(k, v))
     .map(([k, v]) => `${k}=${v}`)

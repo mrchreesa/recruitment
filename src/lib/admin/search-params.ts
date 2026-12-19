@@ -1,9 +1,11 @@
+import { categoryNumbers } from "@/lib/work-categories";
 import {
   createLoader,
   createSerializer,
   parseAsArrayOf,
   parseAsBoolean,
   parseAsInteger,
+  parseAsNumberLiteral,
   parseAsIsoDate,
   parseAsString,
   parseAsStringLiteral,
@@ -14,7 +16,7 @@ import { STATUSES, SUBMISSION_TYPES } from "@/lib/forms/definitions";
 export const VIEWS = ["all", ...SUBMISSION_TYPES] as const;
 export type View = (typeof VIEWS)[number];
 
-export const SORTS = ["newest", "oldest", "follow_up"] as const;
+export const SORTS = ["newest", "oldest", "waiting", "follow_up"] as const;
 
 /**
  * Everything about the inbox lives in the URL — the view, filters, search, page and the open record —
@@ -31,6 +33,8 @@ export const inboxParams = {
   to: parseAsIsoDate,
   location: parseAsString,
   sector: parseAsString,
+  categories: parseAsArrayOf(parseAsNumberLiteral(categoryNumbers)).withDefault([]),
+  ready: parseAsBoolean.withDefault(false),
   cv: parseAsBoolean.withDefault(false),
   due: parseAsBoolean.withDefault(false),
   sort: parseAsStringLiteral(SORTS).withDefault("newest"),

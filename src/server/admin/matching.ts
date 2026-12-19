@@ -3,10 +3,11 @@ import { and, desc, eq, inArray, notInArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { MATCH_STAGES, type MatchStage } from "@/lib/admin/constants";
 import { candidateReadiness, missingChecksMessage } from "@/lib/admin/readiness";
-import type { SubmissionType } from "@/lib/forms/definitions";
 import type { Db } from "@/server/db/client";
 import { activity, matches, submissions, users } from "@/server/db/schema";
 import { AdminError, touch, type Actor } from "./mutations";
+import { longestWaiting, waitingCandidates } from "./categories";
+import { candidateCategories, validCategories, waitingTime } from "@/lib/work-categories";
 import { searchCondition } from "./queries";
 import { EMPLOYER_TYPES, PLACEABLE } from "./workflow";
 
@@ -123,10 +124,10 @@ export async function matchesFor(db: Db, submissionId: string) {
 export type MatchRow = Awaited<ReturnType<typeof matchesFor>>[number];
 
 /** Picker search: candidates to put forward, or employers to put someone forward to. */
-export async function searchForMatch(db: Db, kind: "candidates" | "employers", q: string) {
+export async function searchForMatch(db: Db, kind: "candidates" | "employers", q: string, categories: number[] = [], ready = false, page = 0) {
+  if (!validCategories(categories) || !Number.isSafeInteger(page) || page < 0 || page > 10000) return [];
   const search = searchCondition(q);
-  if (!search) return [];
-  const types: SubmissionType[] = kind === "candidates" ? PLACEABLE : EMPLOYER_TYPES;
+  if (!search && (kind !== "candidates" || (!categories.length && !ready))) return [];
   const rows = await db
     .select({
       id: submissions.id,
@@ -135,19 +136,23 @@ export async function searchForMatch(db: Db, kind: "candidates" | "employers", q
       company: submissions.company,
       location: submissions.location,
       sector: submissions.sector,
+      categories: submissions.categories,
+      createdAt: submissions.createdAt,
       status: submissions.status,
       paidAt: submissions.paidAt,
       cvReceivedAt: submissions.cvReceivedAt,
       rightToWorkAt: submissions.rightToWorkAt,
     })
     .from(submissions)
-    .where(and(inArray(submissions.type, types), notInArray(submissions.status, ["archived", "awaiting_payment"]), search))
-    .orderBy(desc(submissions.createdAt))
-    .limit(8);
+    .where(and(kind === "candidates"
+      ? waitingCandidates(categories, ready)
+      : and(inArray(submissions.type, EMPLOYER_TYPES), notInArray(submissions.status, ["archived", "awaiting_payment"])), search))
+    .orderBy(...(kind === "candidates" ? longestWaiting : [desc(submissions.createdAt)]))
+    .limit(9).offset(page * 8);
 
-  return rows.map(({ paidAt, cvReceivedAt, rightToWorkAt, ...rest }) => {
-    if (kind !== "candidates") return { ...rest, ready: true, missing: [] as ReturnType<typeof candidateReadiness>["missing"] };
+  return rows.map(({ paidAt, cvReceivedAt, rightToWorkAt, createdAt, categories, ...rest }) => {
+    if (kind !== "candidates") return { ...rest, categories: [], waiting: "", ready: true, missing: [] as ReturnType<typeof candidateReadiness>["missing"] };
     const r = candidateReadiness({ status: rest.status, paidAt, cvReceivedAt, rightToWorkAt });
-    return { ...rest, ready: r.ready, missing: r.missing };
+    return { ...rest, categories: candidateCategories({ categories, sector: rest.sector }), waiting: waitingTime(paidAt ?? createdAt, new Date()), ready: r.ready, missing: r.missing };
   });
 }

@@ -10,7 +10,8 @@ export type CloseReason = (typeof CLOSE_REASONS)[number];
  * Statuses a team member can pick by hand. "placed" arrives with placements (phase 3);
  * "awaiting_payment" is only ever left, via Mark as paid.
  */
-export const MANUAL_STATUSES = ["new", "tried_calling", "contacted", "in_progress", "closed", "archived"] as const;
+export const OPEN_STATUSES = ["new", "tried_calling", "contacted", "in_progress"] as const;
+export const MANUAL_STATUSES = [...OPEN_STATUSES, "closed", "archived"] as const;
 
 /** Where a candidate is with an employer they've been put forward to (matching). */
 export const MATCH_STAGES = ["suggested", "sent", "interview", "hired", "not_taken"] as const;

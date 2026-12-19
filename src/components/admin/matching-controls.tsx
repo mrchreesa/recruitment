@@ -7,6 +7,8 @@ import { addMatchAction, removeMatchAction, searchForMatchAction, setMatchStageA
 import { MATCH_STAGES, type MatchStage } from "@/lib/admin/constants";
 import { CHECK_LABEL } from "@/lib/admin/readiness";
 import { cx } from "@/components/ui";
+import { CategoryFilters } from "./work-categories";
+import { categoryNames } from "@/lib/work-categories";
 import { MATCH_STAGE_LABEL, MATCH_STAGE_STYLE } from "./labels";
 
 type Result = Awaited<ReturnType<typeof searchForMatchAction>>[number];
@@ -19,28 +21,42 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
   const kind = side === "employer" ? "candidates" : "employers";
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<Result[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [categories, setCategories] = useState<number[]>([]);
+  const [ready, setReady] = useState(false);
+  const [page, setPage] = useState(0);
+  const [results, setResults] = useState<{ key: string; rows: Result[]; failed?: boolean }>();
   const [pending, start] = useTransition();
   const listId = useId();
+  const term = q.trim();
+  const canSearch = open && (term.length >= 2 || categories.length > 0 || ready);
+  const key = JSON.stringify([kind, term, categories, ready, page]);
+  const current = canSearch && results?.key === key ? results : undefined;
 
   useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2) return;
+    if (!canSearch) return;
     let live = true;
     const t = setTimeout(async () => {
-      setSearching(true);
-      const found = await searchForMatchAction(kind, term);
-      if (live) {
-        setResults(found);
-        setSearching(false);
+      try {
+        const rows = await searchForMatchAction(kind, term, categories, ready, page);
+        if (live) setResults({ key, rows });
+      } catch {
+        if (live) setResults({ key, rows: [], failed: true });
       }
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q, kind]);
+  }, [canSearch, key, term, kind, categories, ready, page]);
+
+  function close() {
+    setOpen(false);
+    setQ("");
+    setCategories([]);
+    setReady(false);
+    setPage(0);
+    setResults(undefined);
+  }
 
   if (!open) {
     return (
@@ -56,15 +72,19 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
       const result = await addMatchAction(employerId, candidateId);
       if (!result.ok) return void toast.error(result.error);
       toast.success(side === "employer" ? `${other.name} added to the shortlist` : `Put forward to ${other.company ?? other.name}`);
-      setOpen(false);
-      setQ("");
-      setResults([]);
+      close();
     });
 
-  const shown = q.trim().length >= 2 ? results : [];
+  const shown = current?.rows.slice(0, 8) ?? [];
 
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-line bg-bone p-3">
+      {side === "employer" && (
+        <CategoryFilters value={categories} ready={ready}
+          onChange={(numbers) => { setCategories(numbers); setPage(0); }}
+          onReady={(checked) => { setReady(checked); setPage(0); }}
+        />
+      )}
       <label className="flex flex-col gap-1 text-[0.68rem] font-bold tracking-[0.1em] text-ink-3 uppercase">
         {side === "employer" ? "Find a candidate" : "Find an employer"}
         <input
@@ -74,8 +94,8 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
           aria-expanded={shown.length > 0}
           aria-controls={listId}
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          onChange={(e) => { setQ(e.target.value); setPage(0); }}
+          onKeyDown={(e) => e.key === "Escape" && close()}
           placeholder={side === "employer" ? "Name, ref, phone…" : "Company, ref, contact…"}
           className="rounded-xl border border-line bg-white px-3 py-2 text-[0.88rem] font-normal tracking-normal text-ink normal-case focus:border-grape focus:outline-none focus:ring-2 focus:ring-grape/15"
         />
@@ -83,6 +103,11 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
       <ul id={listId} role="listbox" className="flex flex-col gap-1">
         {shown.map((r) => (
           <li key={r.id} role="option" aria-selected={false}>
+            {side === "employer" && (
+              <div className="mt-1 px-2 text-xs text-ink-2">
+                {categoryNames(r.categories).join(" / ")} {r.waiting && <strong>{r.waiting}</strong>}
+              </div>
+            )}
             {side === "employer" && !r.ready ? (
               <div className="flex items-center justify-between gap-2 rounded-xl bg-white/70 px-3 py-2 text-left text-[0.82rem] text-ink-3">
                 <span className="min-w-0 flex-1 truncate">
@@ -101,15 +126,18 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
                 className="flex w-full items-center gap-2 rounded-xl bg-white px-3 py-2 text-left text-[0.84rem] hover:bg-grape-soft/60 disabled:opacity-60"
               >
                 <span className="font-bold">{side === "employer" ? r.name : (r.company ?? r.name)}</span>
-                <span className="truncate text-ink-3">{[r.ref, r.location, r.sector].filter(Boolean).join(" · ")}</span>
+                <span className="truncate text-ink-3">{[r.ref, r.location, side === "candidate" && r.sector].filter(Boolean).join(" · ")}</span>
               </button>
             )}
           </li>
         ))}
       </ul>
       <p className="text-[0.74rem] text-ink-3" aria-live="polite">
-        {q.trim().length < 2 ? "Type at least 2 letters." : searching ? "Searching…" : shown.length === 0 ? "No matches." : ""}
-        <button type="button" onClick={() => setOpen(false)} className="ml-2 font-semibold text-grape underline underline-offset-2">
+        {!canSearch ? (side === "employer" ? "Choose a category or type at least 2 letters." : "Type at least 2 letters.")
+          : !current ? "Searching…" : current.failed ? "Search failed. Try again." : !shown.length ? "No matches." : side === "employer" ? "Longest waiting first" : ""}
+        {page > 0 && <button type="button" className="ml-2 font-bold text-grape" onClick={() => setPage(page - 1)}>Previous</button>}
+        {current && current.rows.length > 8 && <button type="button" className="ml-2 font-bold text-grape" onClick={() => setPage(page + 1)}>Next</button>}
+        <button type="button" onClick={close} className="ml-2 font-semibold text-grape underline underline-offset-2">
           Cancel
         </button>
       </p>

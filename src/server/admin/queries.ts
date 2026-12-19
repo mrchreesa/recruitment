@@ -1,6 +1,7 @@
 import "server-only";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { longestWaiting, waitingCandidates } from "./categories";
 import type { Actor } from "./mutations";
 import { alias } from "drizzle-orm/pg-core";
 import type { InboxFilters } from "@/lib/admin/search-params";
@@ -67,6 +68,7 @@ export function filterConditions(f: InboxFilters, meId: string, now: Date): SQL[
   if (f.to) where.push(lt(submissions.createdAt, new Date(f.to.getTime() + 86_400_000)));
   if (f.location) where.push(eq(submissions.location, f.location));
   if (f.sector) where.push(eq(submissions.sector, f.sector));
+  if (f.categories.length || f.ready || f.sort === "waiting") where.push(waitingCandidates(f.categories, f.ready));
   if (f.cv) where.push(sql`exists (select 1 from ${files} where ${files.submissionId} = ${submissions.id} and ${files.isCv})`);
   if (f.due) where.push(and(isNotNull(submissions.followUpAt), lte(submissions.followUpAt, endOfTodayUk(now)))!);
   return where;
@@ -79,7 +81,7 @@ export async function listSubmissions(db: Db, f: InboxFilters, meId: string, now
   const page = Math.max(1, f.page);
 
   const order =
-    f.sort === "oldest"
+    f.sort === "waiting" ? longestWaiting : f.sort === "oldest"
       ? [asc(submissions.createdAt)]
       : f.sort === "follow_up"
         ? [sql`${submissions.followUpAt} asc nulls last`, desc(submissions.createdAt)]
@@ -98,6 +100,7 @@ export async function listSubmissions(db: Db, f: InboxFilters, meId: string, now
         company: submissions.company,
         location: submissions.location,
         sector: submissions.sector,
+        categories: submissions.categories,
         scheduledFor: submissions.scheduledFor,
         meetingType: submissions.meetingType,
         followUpAt: submissions.followUpAt,

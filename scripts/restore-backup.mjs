@@ -60,7 +60,10 @@ try {
   async function insert(table, rows) {
     for (const row of rows) {
       const cols = Object.keys(row);
-      const values = cols.map((c) => (row[c] !== null && typeof row[c] === "object" ? JSON.stringify(row[c]) : row[c]));
+      const values = cols.map((c) => {
+        if (table === "submissions" && c === "categories") return row[c]; // native Postgres array
+        return row[c] !== null && typeof row[c] === "object" ? JSON.stringify(row[c]) : row[c];
+      });
       await client.query(
         `insert into ${table} (${cols.map(snake).join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) on conflict do nothing`,
         values,

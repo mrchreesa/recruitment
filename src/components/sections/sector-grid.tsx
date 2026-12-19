@@ -47,13 +47,16 @@ export function SectorGrid({
               <article
                 className={`group flex h-full flex-col overflow-hidden rounded-4xl border-2 border-ink ${tints[s.tint]} transition-all duration-200 hover:-translate-y-1.5 hover:shadow-block-lg`}
               >
-                <div className="aspect-[5/4] overflow-hidden border-b-2 border-ink">
+                <div className="relative aspect-[5/4] overflow-hidden border-b-2 border-ink">
                   <img
                     src={s.image}
                     alt={s.name}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
+                  <span className="absolute bottom-3 left-3 grid h-9 w-9 place-items-center rounded-full border-2 border-ink bg-cream font-display text-lg font-extrabold text-ink">
+                    <span className="sr-only">Category </span>{s.number}
+                  </span>
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="text-[1.2rem] leading-tight font-extrabold">{s.name}</h3>

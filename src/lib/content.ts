@@ -1,3 +1,4 @@
+import { workCategories } from "./work-categories";
 import { fees } from "./fees";
 import { photo } from "./images";
 
@@ -27,6 +28,7 @@ export const payments = {
 /* ------------------------------------------------------------------ */
 
 export type Sector = {
+  number: number;
   slug: string;
   name: string;
   blurb: string;
@@ -38,7 +40,7 @@ export type Sector = {
 export const sectors: Sector[] = [
   {
     slug: "warehouse",
-    name: "Warehouse & Logistics",
+    ...workCategories[0],
     blurb: "Picking, packing, goods-in and stock work. A practical first step for anyone happy to get stuck in.",
     roles: ["Picker / Packer", "FLT Counterbalance", "Goods In", "Shift Supervisor"],
     image: photo.warehouse({ w: 900, h: 1100 }),
@@ -46,7 +48,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "hospitality",
-    name: "Hospitality & Events",
+    ...workCategories[1],
     blurb: "Bar, front of house, barista and event work. Hours that fit around study and family.",
     roles: ["Bar Staff", "Barista", "Waiting Staff", "Event Crew"],
     image: photo.hospitality({ w: 900, h: 1100 }),
@@ -54,7 +56,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "care",
-    name: "Health & Social Care",
+    ...workCategories[2],
     blurb: "Support and care assistant roles for people who want to make a difference day to day.",
     roles: ["Support Worker", "Healthcare Assistant", "Care Assistant", "Senior Carer"],
     image: photo.care({ w: 900, h: 1100 }),
@@ -62,7 +64,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "construction",
-    name: "Construction & Trades",
+    ...workCategories[3],
     blurb: "Labouring through to skilled trades, for people who like to see what they've built.",
     roles: ["Labourer (CSCS)", "Groundworker", "Carpenter", "Site Operative"],
     image: photo.construction({ w: 900, h: 1100 }),
@@ -70,7 +72,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "retail",
-    name: "Retail & Customer Service",
+    ...workCategories[4],
     blurb: "Shop floor, tills and stockroom. A great way to build confidence with customers.",
     roles: ["Sales Assistant", "Stockroom", "Customer Advisor", "Team Leader"],
     image: photo.retail({ w: 900, h: 1100 }),
@@ -78,7 +80,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "driving",
-    name: "Driving & Delivery",
+    ...workCategories[5],
     blurb: "Van, delivery and driver's-mate work, with licence checks covered.",
     roles: ["Multi-drop Driver", "Van Driver", "7.5t Driver", "Driver's Mate"],
     image: photo.driver({ w: 900, h: 1100 }),
@@ -86,7 +88,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "manufacturing",
-    name: "Manufacturing & Production",
+    ...workCategories[6],
     blurb: "Production, machine operation and quality control roles.",
     roles: ["Production Operative", "Machine Operator", "Quality Control", "Line Lead"],
     image: photo.manufacturing({ w: 900, h: 1100 }),
@@ -94,7 +96,7 @@ export const sectors: Sector[] = [
   },
   {
     slug: "office",
-    name: "Office & Admin",
+    ...workCategories[7],
     blurb: "Admin, reception, data entry and customer support roles.",
     roles: ["Administrator", "Receptionist", "Data Entry", "Customer Support"],
     image: photo.officeAdmin({ w: 900, h: 1100 }),
@@ -235,14 +237,7 @@ export const locations = [
 ];
 
 export const workTypes = [
-  "Warehouse & Logistics",
-  "Hospitality & Events",
-  "Health & Social Care",
-  "Construction & Trades",
-  "Retail & Customer Service",
-  "Driving & Delivery",
-  "Manufacturing & Production",
-  "Office & Admin",
+  ...workCategories.map((c) => c.name),
   "Not sure yet — help me decide",
 ];
 
@@ -264,14 +259,7 @@ export const rotationOptions = [
 ];
 
 export const staffTypeOptions = [
-  "Warehouse & Logistics",
-  "Hospitality & Events",
-  "Health & Social Care",
-  "Construction & Trades",
-  "Retail & Customer Service",
-  "Driving & Delivery",
-  "Manufacturing & Production",
-  "Office & Admin",
+  ...workCategories.map((c) => c.name),
   "Mixed / multiple roles",
 ];
 

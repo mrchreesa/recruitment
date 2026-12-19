@@ -121,6 +121,7 @@ export const activityKind = pgEnum("activity_kind", [
   "note_edited",
   "section_updated",
   "document_added",
+  "categories_updated",
 ]);
 
 /*
@@ -169,6 +170,7 @@ export const submissions = pgTable(
     company: text("company"),
     location: text("location"),
     sector: text("sector"),
+    categories: integer("categories").array(),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
     meetingType: text("meeting_type"),
 

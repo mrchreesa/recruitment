@@ -3,6 +3,7 @@
 import { del, head } from "@vercel/blob";
 import { adminPath } from "@/lib/admin/documents";
 import type { NoteSection } from "@/lib/admin/record-notes";
+import { saveCategories } from "@/server/admin/categories";
 import { attachDocument } from "@/server/admin/documents";
 import { refresh } from "next/cache";
 import { after } from "next/server";
@@ -56,6 +57,11 @@ export async function addNoteAction(id: string, body: string) {
 export async function editNoteAction(noteId: string, body: string) {
   const me = await requireUser();
   return run((db) => m.editNote(db, me, noteId, body));
+}
+
+export async function saveCategoriesAction(id: string, categories: number[], previous: number[]) {
+  const me = await requireUser();
+  return run((db) => saveCategories(db, me, id, categories, previous));
 }
 
 export async function saveRecordNoteAction(id: string, section: NoteSection, body: string, previous: string) {
@@ -178,8 +184,8 @@ export async function removeMatchAction(matchId: string) {
 }
 
 /** Read-only search for the matching picker (no page refresh). */
-export async function searchForMatchAction(kind: "candidates" | "employers", q: string) {
+export async function searchForMatchAction(kind: "candidates" | "employers", q: string, categories: number[] = [], ready = false, page = 0) {
   await requireUser();
   if (kind !== "candidates" && kind !== "employers") return [];
-  return matching.searchForMatch(await getDb(), kind, String(q).slice(0, 100));
+  return matching.searchForMatch(await getDb(), kind, String(q).slice(0, 100), categories, ready, page);
 }

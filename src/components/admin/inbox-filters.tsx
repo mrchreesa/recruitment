@@ -2,12 +2,14 @@
 
 import { useQueryStates } from "nuqs";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { MANUAL_STATUSES, OPEN_STATUSES } from "@/lib/admin/constants";
 import { inboxParams } from "@/lib/admin/search-params";
 import type { SubmissionStatus } from "@/lib/forms/definitions";
 import { cx } from "@/components/ui";
+import { CategoryFilters } from "./work-categories";
 import { STATUS_LABEL } from "./labels";
 
-const FILTER_STATUSES: SubmissionStatus[] = ["new", "tried_calling", "contacted", "in_progress", "closed", "archived"];
+const activeStatuses: SubmissionStatus[] = [...OPEN_STATUSES];
 
 const chip = (on: boolean) =>
   cx(
@@ -37,8 +39,19 @@ export function InboxFilters({ people, registrations }: { people: { id: string; 
   const toggleStatus = (s: SubmissionStatus) =>
     setF({ status: f.status.includes(s) ? f.status.filter((x) => x !== s) : [...f.status, s], page: null });
 
-  const statuses: SubmissionStatus[] = registrations ? ["awaiting_payment", ...FILTER_STATUSES] : FILTER_STATUSES;
-  const active = f.status.length > 0 || f.assignee || f.cv || f.due || f.q || f.sort !== "newest";
+  const candidates = f.view === "candidate_registration" || f.view === "job_seeker";
+  const waiting = f.categories.length > 0 || f.ready || f.sort === "waiting";
+  const statuses: readonly SubmissionStatus[] = waiting ? activeStatuses : registrations ? ["awaiting_payment", ...MANUAL_STATUSES] : MANUAL_STATUSES;
+  const activeSelection = f.status.filter((s) => activeStatuses.includes(s));
+  function filterCandidates(categories: number[], ready: boolean) {
+    const enabled = categories.length > 0 || ready;
+    const sort = enabled && !waiting ? "waiting" : !enabled && f.sort === "waiting" ? null : f.sort;
+    void setF({
+      categories: categories.length ? categories : null, ready: ready || null, page: null, sort,
+      status: enabled ? activeSelection : f.status,
+    });
+  }
+  const active = waiting || f.status.length > 0 || f.assignee || f.cv || f.due || f.q || f.sort !== "newest";
 
   return (
     <div className="flex flex-col gap-3 border-b border-line bg-white px-4 py-3 md:px-6">
@@ -63,6 +76,13 @@ export function InboxFilters({ people, registrations }: { people: { id: string; 
           <span className="sr-only">{pending ? "Updating" : ""}</span>
         </span>
       </div>
+
+      {candidates && (
+        <CategoryFilters value={f.categories} ready={f.ready}
+          onChange={(numbers) => filterCandidates(numbers, f.ready)}
+          onReady={(ready) => filterCandidates(f.categories, ready)}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {statuses.map((s) => (
@@ -92,8 +112,12 @@ export function InboxFilters({ people, registrations }: { people: { id: string; 
         </button>
         <label className="ml-auto">
           <span className="sr-only">Sort</span>
-          <select value={f.sort} onChange={(e) => setF({ sort: e.target.value as typeof f.sort, page: null })} className={select}>
+          <select value={f.sort} className={select} onChange={(e) => {
+            const sort = e.target.value as typeof f.sort;
+            void setF({ sort, page: null, status: sort === "waiting" ? activeSelection : f.status });
+          }}>
             <option value="newest">Newest first</option>
+            {candidates && <option value="waiting">Longest waiting first</option>}
             <option value="oldest">Oldest first</option>
             <option value="follow_up">Follow-up date</option>
           </select>
@@ -103,7 +127,7 @@ export function InboxFilters({ people, registrations }: { people: { id: string; 
             type="button"
             onClick={() => {
               setQ("");
-              void setF({ status: null, assignee: null, cv: null, due: null, q: null, sort: null, page: null, from: null, to: null, location: null, sector: null });
+              void setF({ status: null, assignee: null, cv: null, due: null, q: null, sort: null, page: null, from: null, to: null, location: null, sector: null, categories: null, ready: null });
             }}
             className="text-[0.78rem] font-semibold text-grape underline underline-offset-2"
           >

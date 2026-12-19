@@ -1,3 +1,8 @@
+import { loadInboxParams } from "@/lib/admin/search-params";
+import { candidateCategories, waitingTime } from "@/lib/work-categories";
+import { saveCategories } from "./categories";
+import { listSubmissions, getSubmissionDetail } from "./queries";
+import { exportRows } from "./views";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseSubmission } from "@/lib/forms/schemas";
@@ -141,5 +146,66 @@ describe("matching", () => {
     await addMatch(db, staff, eb.id, js.id, now);
     await erasePeople(db, admin, { primaryId: js.id, ids: [js.id], confirmName: "Amara Bello" }, now);
     expect(await db.select().from(matches)).toHaveLength(0);
+  });
+});
+
+describe("candidate work categories", () => {
+  const list = (params: string) => listSubmissions(db, loadInboxParams(new URLSearchParams(params)), staff.id, now);
+
+  it("starts with the form choice, saves multiple numbers, and can clear all without changing the original", async () => {
+    const { id } = await seed("job_seeker", seeker("River"));
+    const unsure = await seed("job_seeker", { ...seeker("Taylor"), workType: "Not sure yet — help me decide" });
+    expect((await list("categories=1")).rows.map((r) => r.id)).toEqual([id]);
+    expect(candidateCategories((await getSubmissionDetail(db, unsure.id))!.submission)).toEqual([]);
+    await saveCategories(db, staff, id, [7, 1, 4], [1]);
+    const detail = (await getSubmissionDetail(db, id))!;
+    expect(detail.submission.categories).toEqual([1, 4, 7]);
+    expect(detail.submission.payload.workType).toBe("Warehouse & Logistics");
+    expect(detail.events.some((e) => e.kind === "categories_updated")).toBe(true);
+    expect((await list("categories=4,6,7&q=River")).total).toBe(1);
+    expect((await list("categories=2")).total).toBe(0);
+    await expect(saveCategories(db, staff, id, [6], [1])).rejects.toThrow(/changed/);
+    await saveCategories(db, staff, id, [], [1, 4, 7]);
+    expect((await list("categories=1,4,7")).total).toBe(0);
+    expect((await searchForMatch(db, "candidates", "", [1])).length).toBe(0);
+    expect((await getSubmissionDetail(db, id))!.submission.sector).toBe("Warehouse & Logistics");
+  });
+
+  it("refuses invalid category edits and employer records", async () => {
+    const { id } = await seed("job_seeker", seeker("River"));
+    const brief = await seed("employer_brief", employer("Demo"));
+    for (const invalid of [[0], [9], [1, 1], [1.5]]) {
+      await expect(saveCategories(db, staff, id, invalid, [1])).rejects.toThrow(/1 to 8/);
+    }
+    await expect(saveCategories(db, staff, brief.id, [2], [1])).rejects.toThrow(/candidate record/);
+    expect(normaliseInboxQuery("view=candidate_registration&categories=4,6,7&ready=true&sort=waiting&page=3"))
+      .toBe("view=candidate_registration&categories=4,6,7&ready=true&sort=waiting");
+  });
+
+  it("filters and pages 175 candidates by any selection, waiting since payment and readiness", async () => {
+    const day = 86_400_000;
+    await db.insert(submissions).values(Array.from({length: 175}, (_, i) => ({
+      name: `Example ${i}`, ref: `CR-DEMO-${i}`, type: "candidate_registration" as const,
+      status: (["closed","placed","archived","awaiting_payment"] as const)[i] ?? "new",
+      email: `c${i}@example.com`, labels: {}, payload: {}, sector: "Manufacturing & Production",
+      categories: i === 4 ? [6] : i === 5 ? [2] : i % 2 ? [4, 7] : null,
+      createdAt: new Date(+now - (200 + i) * day),
+      paidAt: i === 3 ? null : new Date(+now - (175 - i) * day),
+      rightToWorkAt: i % 3 ? null : now, cvReceivedAt: i % 5 ? now : null,
+    })));
+    const query = "view=candidate_registration&categories=4,6,7&sort=waiting";
+    const first = await list(query);
+    expect(first.total).toBe(170);
+    expect(first.rows.slice(0, 3).map((r) => r.name)).toEqual(["Example 4", "Example 6", "Example 7"]);
+    expect(waitingTime(first.rows[0].paidAt!, now)).toBe("Waiting 171 days");
+    expect((await list(query + "&page=4")).rows).toHaveLength(20);
+    expect((await list(query + "&ready=true")).rows[0].name).toBe("Example 6");
+    expect((await list("categories=2")).rows.map((r) => r.name)).toEqual(["Example 5"]);
+    const rows = await searchForMatch(db, "candidates", "", [4, 6, 7]);
+    expect(rows[0].name).toBe("Example 4");
+    expect(rows[0].ready).toBe(false);
+    expect((await searchForMatch(db, "candidates", "", [4, 6, 7], true))[0].name).toBe("Example 6");
+    expect((await searchForMatch(db, "candidates", "", [4, 6, 7], false, 1))[0].id).toBe(rows[8].id);
+    expect((await exportRows(db, {filters: loadInboxParams(new URLSearchParams(query))}, staff.id, now))).toHaveLength(170);
   });
 });

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { serializeInbox, type InboxFilters } from "@/lib/admin/search-params";
+import { candidateCategories, categoryNames, waitingTime } from "@/lib/work-categories";
+import { OPEN_STATUSES } from "@/lib/admin/constants";
+import { isCandidateType } from "@/lib/admin/record-notes";
 import { candidateReadiness } from "@/lib/admin/readiness";
 import type { InboxRow } from "@/server/admin/queries";
 import { cx } from "@/components/ui";
@@ -20,7 +23,7 @@ function keyFacts(row: InboxRow): string[] {
   switch (row.type) {
     case "job_seeker":
     case "candidate_registration": {
-      const facts = [row.location, row.sector, row.availability].filter(Boolean) as string[];
+      const facts = [row.location, row.availability].filter(Boolean) as string[];
       return facts.length ? facts : [row.email];
     }
     case "employer_brief":
@@ -38,7 +41,7 @@ const DAY = 86_400_000;
 
 export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: InboxFilters; now: Date }) {
   if (rows.length === 0) {
-    const filtered = filters.q || filters.status.length || filters.assignee || filters.cv || filters.due;
+    const filtered = filters.categories.length || filters.ready || filters.sort === "waiting" || filters.q || filters.status.length || filters.assignee || filters.cv || filters.due;
     return (
       <div className="grid flex-1 place-items-center px-6 py-20 text-center">
         <div>
@@ -54,6 +57,9 @@ export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: I
   return (
     <ul role="list" className="divide-y divide-line" data-inbox-list>
       {rows.map((row) => {
+        const candidate = isCandidateType(row.type);
+        const categories = candidate ? categoryNames(candidateCategories(row)) : [];
+        const onList = candidate && OPEN_STATUSES.some((s) => s === row.status);
         const open = filters.id === row.id;
         const waiting = row.status === "new" && now.getTime() - row.createdAt.getTime() > DAY;
         const overdue = row.followUpAt && row.followUpAt.getTime() < now.getTime() && !["closed", "archived", "placed"].includes(row.status);
@@ -84,7 +90,15 @@ export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: I
                   </time>
                 </span>
                 <span className="mt-0.5 block truncate text-[0.8rem] text-ink-2">{keyFacts(row).join(" · ") || row.email}</span>
-                <span className="mt-1.5 flex items-center gap-2">
+                {candidate && (
+                  <span className="mt-1.5 flex flex-wrap items-center gap-1 text-[0.7rem] font-semibold">
+                    {categories.length ? categories.map((name) => (
+                      <span key={name} className="rounded-md bg-grape-soft px-1.5 py-0.5 text-grape-mid">{name}</span>
+                    )) : <span className="text-ink-3">No category yet</span>}
+                    {onList && <span title={exact(row.paidAt ?? row.createdAt)} className="text-ink-2">{waitingTime(row.paidAt ?? row.createdAt, now)}</span>}
+                  </span>
+                )}
+                <span className="mt-1.5 flex flex-wrap items-center gap-2">
                   <StatusPill status={row.status} />
                   {row.hasCv && <span className="rounded-full border border-line px-2 py-0.5 text-[0.68rem] font-semibold text-ink-3">CV</span>}
                   {(row.type === "candidate_registration" || row.type === "job_seeker") &&
