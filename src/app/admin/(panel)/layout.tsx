@@ -17,7 +17,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-4 border-b border-line bg-white px-3 py-3 md:sticky md:top-0 md:h-dvh md:w-64 md:border-r md:border-b-0 md:px-4 md:py-5">
         <div className="flex items-center justify-between gap-3 md:block">
-          <Link href="/admin/submissions" className="flex items-center gap-2.5 px-1">
+          <Link prefetch={false} href="/admin/submissions" className="flex items-center gap-2.5 px-1">
             <span className="grid h-9 w-9 place-items-center rounded-lg border-2 border-ink bg-zest">
               <LogoMark className="h-7 w-7" />
             </span>

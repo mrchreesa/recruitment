@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
@@ -12,7 +11,6 @@ const primary =
   "hover:-translate-y-px disabled:translate-y-0 disabled:opacity-60";
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,8 +33,8 @@ export function LoginForm() {
       );
       return;
     }
-    router.replace("/admin/today");
-    router.refresh();
+    // A single document navigation also discards the previous session’s router cache.
+    window.location.replace("/admin/today");
   };
 
   return (

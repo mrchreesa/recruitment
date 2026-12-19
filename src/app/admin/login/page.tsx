@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/logo";
-import { getCurrentUser } from "@/server/auth/session";
+import { getSessionCookie } from "better-auth/cookies";
+import { headers } from "next/headers";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage() {
-  if (await getCurrentUser()) redirect("/admin/today");
+  // Match the admin proxy. A cookie only triggers verification, never grants access.
+  if (getSessionCookie(await headers())) {
+    const { getCurrentUser } = await import("@/server/auth/session");
+    if (await getCurrentUser()) redirect("/admin/today");
+  }
 
   return (
     <main className="grid flex-1 place-items-center px-5 py-16">

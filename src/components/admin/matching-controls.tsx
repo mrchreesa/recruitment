@@ -89,7 +89,7 @@ export function MatchPicker({ recordId, side }: { recordId: string; side: "emplo
                   <span className="font-bold text-ink-2">{r.name}</span>{" "}
                   <span>{[r.ref, `Missing: ${r.missing.map((k) => CHECK_LABEL[k]).join(", ")}`].join(" · ")}</span>
                 </span>
-                <Link href={`/admin/submissions?id=${r.id}`} scroll={false} className="shrink-0 font-semibold text-grape underline underline-offset-2">
+                <Link prefetch={false} href={`/admin/submissions?id=${r.id}`} scroll={false} className="shrink-0 font-semibold text-grape underline underline-offset-2">
                   Check
                 </Link>
               </div>
@@ -171,7 +171,7 @@ export function RemoveMatch({ matchId, label }: { matchId: string; label: string
 /** Shown on a Hired match from the candidate's side: a nudge to record the placement. */
 export function HiredNudge({ candidateId }: { candidateId: string }) {
   return (
-    <Link href={`/admin/submissions?id=${candidateId}`} scroll={false} className="text-[0.72rem] font-semibold text-grape underline underline-offset-2">
+    <Link prefetch={false} href={`/admin/submissions?id=${candidateId}`} scroll={false} className="text-[0.72rem] font-semibold text-grape underline underline-offset-2">
       Add the placement
     </Link>
   );

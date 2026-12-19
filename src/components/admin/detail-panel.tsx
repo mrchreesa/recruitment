@@ -138,7 +138,7 @@ export function DetailPanel({
     <article key={s.id} aria-labelledby="detail-name" className="flex min-h-full flex-col bg-white">
       <header className="sticky top-0 z-10 border-b border-line bg-white/95 px-5 pt-4 pb-4 backdrop-blur md:px-7">
         <div className="flex items-start gap-3">
-          <Link href={closeHref} scroll={false} className="-ml-1 rounded-full p-1.5 text-ink-3 hover:bg-cream hover:text-ink" aria-label="Close">
+          <Link prefetch={false} href={closeHref} scroll={false} className="-ml-1 rounded-full p-1.5 text-ink-3 hover:bg-cream hover:text-ink" aria-label="Close">
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M5 5l10 10M15 5L5 15" />
             </svg>
@@ -297,14 +297,14 @@ export function DetailPanel({
                   <li key={p.id} className="rounded-2xl border border-zest-deep/30 bg-zest-soft/50 px-4 py-3">
                     <p className="text-[0.9rem] font-bold">
                       {asEmployer ? (
-                        <Link href={`/admin/submissions?id=${p.submissionId}`} scroll={false} className="underline underline-offset-2">
+                        <Link prefetch={false} href={`/admin/submissions?id=${p.submissionId}`} scroll={false} className="underline underline-offset-2">
                           {p.candidateName}
                         </Link>
                       ) : (
                         <>
                           With{" "}
                           {p.employerSubmissionId ? (
-                            <Link href={`/admin/submissions?id=${p.employerSubmissionId}`} scroll={false} className="underline underline-offset-2">
+                            <Link prefetch={false} href={`/admin/submissions?id=${p.employerSubmissionId}`} scroll={false} className="underline underline-offset-2">
                               {p.employerName}
                             </Link>
                           ) : (
@@ -361,7 +361,7 @@ export function DetailPanel({
                 const otherRef = employerSide ? m.candidateRef : m.employerRef;
                 return (
                   <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                    <Link href={`/admin/submissions?id=${otherId}`} scroll={false} className="min-w-0 flex-1 truncate text-[0.86rem] font-bold underline-offset-2 hover:underline">
+                    <Link prefetch={false} href={`/admin/submissions?id=${otherId}`} scroll={false} className="min-w-0 flex-1 truncate text-[0.86rem] font-bold underline-offset-2 hover:underline">
                       {otherName} <span className="font-normal text-ink-3">{otherRef}</span>
                     </Link>
                     {m.stage === "hired" && !placements.some((p) => p.submissionId === m.candidateId && p.employerSubmissionId === m.employerId) && (
@@ -389,7 +389,7 @@ export function DetailPanel({
           <ul className="flex flex-col gap-1.5">
             {related.map((r) => (
               <li key={r.id}>
-                <Link href={`/admin/submissions?id=${r.id}`} scroll={false} className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.86rem] hover:bg-cream">
+                <Link prefetch={false} href={`/admin/submissions?id=${r.id}`} scroll={false} className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.86rem] hover:bg-cream">
                   <span className="font-semibold">{TYPE_LABEL[r.type]}</span>
                   <span className="text-ink-3">{r.ref}</span>
                   <span className="text-ink-3">{ago(r.createdAt, now)}</span>

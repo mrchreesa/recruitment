@@ -87,7 +87,7 @@ export default async function SubmissionsPage({ searchParams }: Props) {
           <div className="grid h-full place-items-center p-10 text-center">
             <div>
               <p className="font-display text-xl font-extrabold">That submission doesn&rsquo;t exist any more.</p>
-              <Link href={closeHref} className="mt-3 inline-block text-[0.86rem] font-semibold text-grape underline">
+              <Link prefetch={false} href={closeHref} className="mt-3 inline-block text-[0.86rem] font-semibold text-grape underline">
                 Back to the list
               </Link>
             </div>

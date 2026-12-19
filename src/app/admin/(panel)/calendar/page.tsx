@@ -25,6 +25,7 @@ const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 function BookingCard({ b, clash }: { b: CalendarBooking; clash: boolean }) {
   return (
     <Link
+      prefetch={false}
       href={`/admin/submissions?view=booking&id=${b.id}`}
       className={cx(
         "block rounded-xl border px-3 py-2 transition-colors hover:border-ink/40",
@@ -75,15 +76,15 @@ export default async function CalendarPage({ searchParams }: Props) {
           </p>
         </div>
         <nav aria-label="Weeks" className="flex gap-2">
-          <Link href={`/admin/calendar?week=${shift(week, -7)}`} className={nav}>
+          <Link prefetch={false} href={`/admin/calendar?week=${shift(week, -7)}`} className={nav}>
             ← Previous
           </Link>
           {week !== thisWeek && (
-            <Link href="/admin/calendar" className={nav}>
+            <Link prefetch={false} href="/admin/calendar" className={nav}>
               This week
             </Link>
           )}
-          <Link href={`/admin/calendar?week=${shift(week, 7)}`} className={nav}>
+          <Link prefetch={false} href={`/admin/calendar?week=${shift(week, 7)}`} className={nav}>
             Next →
           </Link>
         </nav>

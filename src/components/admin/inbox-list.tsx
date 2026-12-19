@@ -61,6 +61,7 @@ export function InboxList({ rows, filters, now }: { rows: InboxRow[]; filters: I
           <li key={row.id} className={cx("flex", open ? "bg-grape-soft/70" : "hover:bg-cream/60")}>
             <RowCheck id={row.id} name={row.name} />
             <Link
+              prefetch={false}
               href={serializeInbox("/admin/submissions", { ...filters, id: row.id })}
               scroll={false}
               data-row-id={row.id}
@@ -139,12 +140,12 @@ export function Pagination({ filters, total, pageSize }: { filters: InboxFilters
       </span>
       <span className="flex gap-2">
         {page > 1 && (
-          <Link href={link(page - 1)} className={btn}>
+          <Link prefetch={false} href={link(page - 1)} className={btn}>
             Previous
           </Link>
         )}
         {page < pages && (
-          <Link href={link(page + 1)} className={btn}>
+          <Link prefetch={false} href={link(page + 1)} className={btn}>
             Next
           </Link>
         )}

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, count, eq } from "drizzle-orm";
 import { loadInboxParams, serializeInbox } from "@/lib/admin/search-params";
 import type { Db } from "@/server/db/client";
@@ -19,13 +20,14 @@ export function normaliseInboxQuery(query: string): string {
   return serializeInbox("", { ...filters, q: q || null, id: null, page: null }).replace(/^\?/, "");
 }
 
-export async function listSavedViews(db: Db, userId: string) {
+// The sidebar and inbox share this read only within a single server render.
+export const listSavedViews = cache(async (db: Db, userId: string) => {
   return db
     .select({ id: savedViews.id, name: savedViews.name, query: savedViews.query })
     .from(savedViews)
     .where(eq(savedViews.userId, userId))
     .orderBy(asc(savedViews.createdAt));
-}
+});
 
 /** Saves the current filters under a name. Saving the same filters again just renames that view. */
 export async function saveView(db: Db, actor: Pick<Actor, "id">, name: string, rawQuery: string, now: Date = new Date()): Promise<string> {

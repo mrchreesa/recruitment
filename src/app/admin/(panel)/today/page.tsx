@@ -100,7 +100,7 @@ export default async function TodayPage() {
             const clock = responseClock(r.type, since, now, holidays);
             return (
               <li key={r.id}>
-                <Link href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
+                <Link prefetch={false} href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className="truncate text-[0.92rem] font-extrabold">{r.name}</span>
@@ -130,10 +130,10 @@ export default async function TodayPage() {
         </Panel>
 
         <div className="flex flex-col gap-6">
-          <Panel title="Today's bookings" count={bookings.length} empty="No bookings today." action={<Link href="/admin/calendar" className="text-[0.8rem] font-semibold text-grape underline underline-offset-2">Calendar</Link>}>
+          <Panel title="Today's bookings" count={bookings.length} empty="No bookings today." action={<Link prefetch={false} href="/admin/calendar" className="text-[0.8rem] font-semibold text-grape underline underline-offset-2">Calendar</Link>}>
             {bookings.map((r) => (
               <li key={r.id}>
-                <Link href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
+                <Link prefetch={false} href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
                   <span className="w-16 shrink-0 font-display text-[1.05rem] font-extrabold tabular-nums">
                     {r.scheduledFor ? formatInTimeZone(r.scheduledFor, UK, "h:mmaaa") : "—"}
                   </span>
@@ -153,7 +153,7 @@ export default async function TodayPage() {
               const late = r.followUpAt! < now;
               return (
                 <li key={r.id}>
-                  <Link href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
+                  <Link prefetch={false} href={open(r.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-cream/60">
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <span className="truncate text-[0.92rem] font-bold">{r.name}</span>

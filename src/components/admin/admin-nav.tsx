@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import type { SubmissionType } from "@/lib/forms/definitions";
 import { cx } from "@/components/ui";
@@ -15,6 +15,7 @@ const heading = "mt-4 mb-1 hidden px-3 text-[0.68rem] font-bold tracking-[0.12em
 function NavLink({ href, active, label, count, tone = "zest" }: { href: string; active: boolean; label: string; count?: number; tone?: "zest" | "coral" }) {
   return (
     <Link
+      prefetch={false}
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
@@ -111,11 +112,10 @@ export function AdminNav({
 }
 
 export function UserMenu({ name, email }: { name: string; email: string }) {
-  const router = useRouter();
   const signOut = async () => {
     await authClient.signOut();
-    router.replace("/admin/login");
-    router.refresh();
+    // A single document navigation also discards the previous session’s router cache.
+    window.location.replace("/admin/login");
   };
   return (
     <div className="flex items-center gap-3">

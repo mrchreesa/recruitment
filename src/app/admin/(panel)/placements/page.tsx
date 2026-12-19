@@ -55,7 +55,7 @@ export default async function PlacementsPage({ searchParams }: Props) {
           Filter
         </button>
         {(month || employer) && (
-          <Link href="/admin/placements" className="px-2 py-1.5 text-[0.8rem] font-semibold text-grape underline underline-offset-2">
+          <Link prefetch={false} href="/admin/placements" className="px-2 py-1.5 text-[0.8rem] font-semibold text-grape underline underline-offset-2">
             Clear
           </Link>
         )}
@@ -84,14 +84,14 @@ export default async function PlacementsPage({ searchParams }: Props) {
               {rows.map((p) => (
                 <tr key={p.id} className="hover:bg-cream/50">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/submissions?id=${p.submissionId}`} className="font-bold underline-offset-2 hover:underline">
+                    <Link prefetch={false} href={`/admin/submissions?id=${p.submissionId}`} className="font-bold underline-offset-2 hover:underline">
                       {p.candidateName}
                     </Link>
                     <span className="block text-[0.72rem] text-ink-3">{p.candidateRef}</span>
                   </td>
                   <td className="px-4 py-3">
                     {p.employerSubmissionId ? (
-                      <Link href={`/admin/submissions?id=${p.employerSubmissionId}`} className="font-semibold underline-offset-2 hover:underline">
+                      <Link prefetch={false} href={`/admin/submissions?id=${p.employerSubmissionId}`} className="font-semibold underline-offset-2 hover:underline">
                         {p.employerName}
                       </Link>
                     ) : (
